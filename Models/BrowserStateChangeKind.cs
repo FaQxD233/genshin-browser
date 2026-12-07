@@ -26,6 +26,9 @@ public enum BrowserStateChangeKind
     /// <summary>不透明度 / 缩放等外观显示（缩放另有 ZoomChanged，此处作兜底）。</summary>
     Appearance = 1 << 5,
 
+    /// <summary>页面视频播放 / 暂停（播放键图标）。</summary>
+    Playback = 1 << 6,
+
     /// <summary>全量刷新（兼容旧行为）。</summary>
-    All = Navigation | Status | History | Favorites | Mode | Appearance,
+    All = Navigation | Status | History | Favorites | Mode | Appearance | Playback,
 }

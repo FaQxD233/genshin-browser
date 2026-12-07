@@ -17,6 +17,8 @@ public partial class ControlWindow : Window
     private readonly ControlWindowViewModel _viewModel;
     private bool _hasUserMovedWindow;
     private bool _isRestoringBounds;
+    // 最近一次正常状态下的位置：从最小化还原回到这里时不算用户拖动
+    private Point _lastNormalPosition = new(double.NaN, double.NaN);
     // 程序回填地址栏（打开联想候选后写入其网址）时不重新触发联想
     private bool _suppressAddressSuggestions;
     private System.Windows.Threading.DispatcherTimer? _boundsDebounceTimer;
@@ -47,6 +49,7 @@ public partial class ControlWindow : Window
         SourceInitialized += ControlWindow_OnSourceInitialized;
         LocationChanged += ControlWindow_OnLocationOrSizeChanged;
         SizeChanged += ControlWindow_OnLocationOrSizeChanged;
+        StateChanged += ControlWindow_OnStateChanged;
         // 点击空白区域时让输入框失焦（WPF 默认点到 Panel/Border 不会挪走键盘焦点）
         PreviewMouseDown += ControlWindow_OnPreviewMouseDown;
         ThemeService.ThemeChanged += ThemeService_OnThemeChanged;
@@ -399,7 +402,8 @@ public partial class ControlWindow : Window
 
     public void ShowNearBrowserWindow()
     {
-        if (_hasUserMovedWindow)
+        // 最小化时不挪：此时宽高是最小化标题条的尺寸，给最小化的窗口设位置还可能把标题条挪到屏幕上；还原后再跟随（见 ControlWindow_OnStateChanged）
+        if (_hasUserMovedWindow || WindowState == WindowState.Minimized)
         {
             return;
         }
@@ -442,6 +446,26 @@ public partial class ControlWindow : Window
         }
     }
 
+    /// <summary>切回浏览模式时调用：控制台被关成最小化了就还原（切回浏览就是要用控制台）。</summary>
+    public void RestoreIfMinimized()
+    {
+        if (IsVisible && WindowState == WindowState.Minimized)
+        {
+            WindowState = WindowState.Normal;
+        }
+    }
+
+    /// <summary>
+    /// 从最小化还原（任务栏、切回浏览模式）后按主窗位置跟随一次：最小化期间主窗挪过的话，<see cref="ShowNearBrowserWindow"/> 那时跳过了。
+    /// </summary>
+    private void ControlWindow_OnStateChanged(object? sender, EventArgs e)
+    {
+        if (WindowState == WindowState.Normal)
+        {
+            ShowNearBrowserWindow();
+        }
+    }
+
     public void SaveWindowBounds()
     {
         if (WindowState != WindowState.Normal)
@@ -456,7 +480,9 @@ public partial class ControlWindow : Window
     {
         if (!AllowClose)
         {
-            // Hide 不是 Dispose：若正在录制热键，取消录制并恢复全局钩子，避免一直 Suspend。
+            // 关掉控制台 = 最小化到任务栏：它有自己的任务栏按钮（ShowInTaskbar 默认开，WPF 给有 Owner 的窗口也加 WS_EX_APPWINDOW），
+            // 点任务栏就能找回；原来 Hide() 后只能切两次模式才显示。切回浏览模式时自动还原（见 RestoreIfMinimized）。
+            // 若正在录制热键，先取消录制并恢复全局钩子，避免一直 Suspend。
             if (_viewModel.IsRecordingAnyKey)
             {
                 _viewModel.FinishRecordingKey(Key.Escape, ModifierKeys.None);
@@ -464,12 +490,13 @@ public partial class ControlWindow : Window
 
             SaveWindowBounds();
             e.Cancel = true;
-            Hide();
+            WindowState = WindowState.Minimized;
             return;
         }
 
         LocationChanged -= ControlWindow_OnLocationOrSizeChanged;
         SizeChanged -= ControlWindow_OnLocationOrSizeChanged;
+        StateChanged -= ControlWindow_OnStateChanged;
         SourceInitialized -= ControlWindow_OnSourceInitialized;
         ThemeService.ThemeChanged -= ThemeService_OnThemeChanged;
         _boundsDebounceTimer?.Stop();
@@ -671,16 +698,34 @@ public partial class ControlWindow : Window
         // Popup 不跟随窗口移动，避免候选悬空在原位置
         _viewModel.CloseAddressSuggestions();
 
-        if (!IsLoaded || WindowState != WindowState.Normal || _isRestoringBounds)
+        if (!IsLoaded || WindowState != WindowState.Normal)
         {
             return;
         }
 
-        _hasUserMovedWindow = true;
+        var position = new Point(Left, Top);
+        if (_isRestoringBounds)
+        {
+            _lastNormalPosition = position;
+            return;
+        }
+
+        // 只有位置变了才算用户拖动。从最小化还原（关控制台即最小化）时会在原位置报一次移动，此时宽高还是最小化标题条的尺寸，
+        // 不能算拖动，否则之后控制台不再跟随主窗；只改大小照常记下（下面的防抖保存）
+        if (!IsSamePosition(position, _lastNormalPosition))
+        {
+            _lastNormalPosition = position;
+            _hasUserMovedWindow = true;
+        }
+
         _boundsDebounceTimer ??= CreateBoundsDebounceTimer();
         _boundsDebounceTimer.Stop();
         _boundsDebounceTimer.Start();
     }
+
+    // DPI 换算会有零点几的出入；还没记过位置（NaN）时一律算不同
+    private static bool IsSamePosition(Point a, Point b) =>
+        Math.Abs(a.X - b.X) < 0.5 && Math.Abs(a.Y - b.Y) < 0.5;
 
     private System.Windows.Threading.DispatcherTimer CreateBoundsDebounceTimer()
     {

@@ -317,6 +317,8 @@
   <sys:String x:Key="Status.ReloadFailed">Reload failed: {0}</sys:String>
   <sys:String x:Key="Status.FavoriteAdded">Page added to favorites.</sys:String>
   <sys:String x:Key="Status.FavoriteAddFailed">Failed to favorite: {0}</sys:String>
+  <sys:String x:Key="Status.FavoritesFull">Favorites are full ({0}). Remove some before adding more.</sys:String>
+  <sys:String x:Key="Status.FavoriteUnsupported">This page can't be favorited: only http/https addresses are supported.</sys:String>
   <sys:String x:Key="Status.FavoriteRemoved">Removed from favorites.</sys:String>
   <sys:String x:Key="Status.FavoriteRemoveFailed">Failed to remove favorite: {0}</sys:String>
   <sys:String x:Key="Status.HistoryRemoved">Removed from history.</sys:String>

@@ -78,6 +78,12 @@ public partial class MainWindow : Window, IControlBrowser
     private DispatcherTimer? _playbackSampleTimer;
     private bool _playbackSampleInFlight;
 
+    // 同一文档里换地址后补读播放状态（标题栏播放图标），见 SchedulePlaybackIconRefresh
+    private static readonly TimeSpan PlaybackIconRefreshDelay = TimeSpan.FromSeconds(1);
+    private DispatcherTimer? _playbackIconRefreshTimer;
+    // 页面视频是否在播放（页面播放事件报来的），标题栏与控制台的播放键图标跟它走
+    private bool _isVideoPlaying;
+
     // 鼠标移出窗口检测：光标离开后向页面补发鼠标事件，避免播放器控件停在移出前的位置常驻
     private DispatcherTimer? _mouseLeaveWatchTimer;
     private bool _mouseOutsideNotified;
@@ -406,6 +412,8 @@ public partial class MainWindow : Window, IControlBrowser
             // 跟踪应用前台状态：浏览模式下离开前台时禁用全局 K，避免影响其它软件输入
             Application.Current.Activated += App_OnActivated;
             Application.Current.Deactivated += App_OnDeactivated;
+            // 关机 / 注销：WPF 随后直接退出、不等关闭时的异步保存，在这里先同步存一次
+            Application.Current.SessionEnding += App_OnSessionEnding;
         }
         catch (Exception ex)
         {
@@ -425,6 +433,64 @@ public partial class MainWindow : Window, IControlBrowser
     private void App_OnDeactivated(object? sender, EventArgs e)
     {
         _keyboardHookService.IsAppActive = false;
+    }
+
+    private static readonly TimeSpan SessionEndSaveTimeout = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan SessionEndLogFlushTimeout = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// 关机 / 重启 / 注销：WPF 在 SessionEnding 之后立刻 Shutdown，窗口 Closing 照样触发但取消无效、也不等
+    /// <see cref="CleanupAndSaveAsync"/> 的异步部分，进程随即结束。这里同步把设置、收藏、浏览记录、下载记录写一次
+    /// （最多等 <see cref="SessionEndSaveTimeout"/>，系统给的时间约 5 秒）。视频进度不再临时读（要等浏览器异步返回），
+    /// 用最近一次取样，最多旧 10 秒。写盘都在线程池里做、不回 UI 线程，这里同步等不会死锁。
+    /// </summary>
+    private void App_OnSessionEnding(object? sender, SessionEndingCancelEventArgs e)
+    {
+        if (_isShuttingDown)
+        {
+            return;
+        }
+
+        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+        FileLogger.LogDebug($"Session ending ({e.ReasonSessionEnding}): saving state.");
+
+        // 先把窗口位置大小、控制台位置、当前网址、缩放写进内存设置（控制台记位置会重新排一次防抖保存，所以之后再停计时器）
+        SaveWindowBounds();
+        _controlWindow?.SaveWindowBounds();
+        CaptureCurrentUrlToSettings();
+        CaptureCurrentZoomToSettings();
+        _settingsSaveTimer?.Stop();
+
+        Task[] saves =
+        [
+            _settingsService.SaveDetachedAsync(_settings),
+            _favoritesService.FlushForSessionEndAsync(),
+            _historyService.FlushForSessionEndAsync(),
+            _downloadsService.FlushForSessionEndAsync(),
+        ];
+        try
+        {
+            if (!Task.WaitAll(saves, SessionEndSaveTimeout))
+            {
+                FileLogger.LogDebug($"Session ending: saving timed out after {SessionEndSaveTimeout.TotalSeconds:0} s.");
+            }
+        }
+        catch (AggregateException ex)
+        {
+            // 单个文件写失败（各自已记日志）不影响其它文件
+            FileLogger.LogException(ex, "Save state on session end");
+        }
+
+        FileLogger.LogDebug($"Session ending: state saved in {stopwatch.ElapsedMilliseconds} ms.");
+        try
+        {
+            Task.Run(() => FileLogger.FlushAsync((int)SessionEndLogFlushTimeout.TotalMilliseconds))
+                .Wait(SessionEndLogFlushTimeout + TimeSpan.FromMilliseconds(200));
+        }
+        catch (AggregateException)
+        {
+            // 日志没写完不影响退出
+        }
     }
 
     private void MainWindow_OnStateChanged(object? sender, EventArgs e)
@@ -700,6 +766,7 @@ public partial class MainWindow : Window, IControlBrowser
         core.ProcessFailed += BrowserView_OnProcessFailed;
         core.ContainsFullScreenElementChanged += BrowserView_OnContainsFullScreenElementChanged;
         core.LaunchingExternalUriScheme += BrowserView_OnLaunchingExternalUriScheme;
+        core.WebMessageReceived += BrowserView_OnWebMessageReceived;
         _browserEventControl = browser;
         _browserEventCore = core;
     }
@@ -743,6 +810,7 @@ public partial class MainWindow : Window, IControlBrowser
                 core.ProcessFailed -= BrowserView_OnProcessFailed;
                 core.ContainsFullScreenElementChanged -= BrowserView_OnContainsFullScreenElementChanged;
                 core.LaunchingExternalUriScheme -= BrowserView_OnLaunchingExternalUriScheme;
+                core.WebMessageReceived -= BrowserView_OnWebMessageReceived;
             }
             catch
             {
@@ -755,6 +823,8 @@ public partial class MainWindow : Window, IControlBrowser
             _browserEventControl = null;
             _browserEventCore = null;
             _isVideoFilled = false;
+            _playbackIconRefreshTimer?.Stop();
+            SetVideoPlaying(playing: false);
             UpdateTitleBarButtons();
         }
     }
@@ -1200,6 +1270,12 @@ public partial class MainWindow : Window, IControlBrowser
         if (!_browserReady || BrowserView.CoreWebView2 is null || _isShuttingDown)
         {
             return;
+        }
+
+        // 同一文档里换地址（SPA）：视频可能被直接移除、不发事件，过一会儿补读播放图标；新文档由注入脚本自己报
+        if (!e.IsNewDocument)
+        {
+            SchedulePlaybackIconRefresh();
         }
 
         try
@@ -2553,8 +2629,8 @@ public partial class MainWindow : Window, IControlBrowser
                     // 正在页面输入框中打字，静默忽略
                     break;
                 case "play":
-                    // 标题栏播放键显示点下去会做的事：播放中显示暂停，暂停后显示播放
-                    TitleBarPlaybackIcon.Text = OsdGlyphPause;
+                    // 当场改图标；页面随后的 play 事件也会报一次（见 PageBootstrapScript）
+                    SetVideoPlaying(playing: true);
                     ReportVideoHotkeyResult(
                         LocalizationService.Get("Status.Played"), StatusLevel.Success, OsdGlyphPlay, LocalizationService.Get("Osd.Play"));
                     break;
@@ -2565,7 +2641,7 @@ public partial class MainWindow : Window, IControlBrowser
                     // 缓冲中被随后的暂停等操作打断：后一次操作已更新状态，这里不覆盖
                     break;
                 case "pause":
-                    TitleBarPlaybackIcon.Text = OsdGlyphPlay;
+                    SetVideoPlaying(playing: false);
                     ReportVideoHotkeyResult(
                         LocalizationService.Get("Status.Paused"), StatusLevel.Success, OsdGlyphPause, LocalizationService.Get("Osd.Pause"));
                     break;
@@ -2692,6 +2768,11 @@ public partial class MainWindow : Window, IControlBrowser
 
         FlashModeBorder(enteringFloating);
         UpdateControlWindowVisibility();
+        if (!enteringFloating)
+        {
+            // 控制台被关成最小化（见 ControlWindow.OnClosing）：切回浏览就是要用它，还原出来
+            _controlWindow?.RestoreIfMinimized();
+        }
         NotifyBrowserState(BrowserStateChangeKind.Mode | BrowserStateChangeKind.Navigation | BrowserStateChangeKind.Appearance);
         UpdateWindowTitle();
         QueueSettingsSave();
@@ -2728,7 +2809,20 @@ public partial class MainWindow : Window, IControlBrowser
         try
         {
             var title = BrowserView.CoreWebView2?.DocumentTitle;
-            await _favoritesService.AddOrUpdateAsync(_currentAddress, string.IsNullOrWhiteSpace(title) ? _currentAddress : title);
+            var result = await _favoritesService.AddOrUpdateAsync(_currentAddress, string.IsNullOrWhiteSpace(title) ? _currentAddress : title);
+            switch (result)
+            {
+                case EntryAddResult.Full:
+                    // 收藏满了不挤掉最旧的（用户自己挑的），让用户先删
+                    SetStatusMessage(
+                        LocalizationService.Format("Status.FavoritesFull", AppConfig.Data.MaxFavoriteEntries),
+                        StatusLevel.Warning);
+                    return;
+                case EntryAddResult.InvalidUrl:
+                    SetStatusMessage(LocalizationService.Get("Status.FavoriteUnsupported"), StatusLevel.Warning);
+                    return;
+            }
+
             SetStatusMessage(
                 LocalizationService.Get("Status.FavoriteAdded"),
                 StatusLevel.Success,
@@ -4166,12 +4260,13 @@ public partial class MainWindow : Window, IControlBrowser
             FileLogger.LogException(ex, "Dispose keyboard hook");
         }
 
-        // 取消前台状态跟踪
+        // 取消前台状态跟踪与关机保存
         StateChanged -= MainWindow_OnStateChanged;
         if (Application.Current is not null)
         {
             Application.Current.Activated -= App_OnActivated;
             Application.Current.Deactivated -= App_OnDeactivated;
+            Application.Current.SessionEnding -= App_OnSessionEnding;
         }
 
         // 取消待处理的保存操作与历史记录延迟任务
@@ -4198,6 +4293,13 @@ public partial class MainWindow : Window, IControlBrowser
             _playbackSampleTimer.Stop();
             _playbackSampleTimer.Tick -= PlaybackSampleTimer_OnTick;
             _playbackSampleTimer = null;
+        }
+
+        if (_playbackIconRefreshTimer is not null)
+        {
+            _playbackIconRefreshTimer.Stop();
+            _playbackIconRefreshTimer.Tick -= PlaybackIconRefreshTimer_OnTick;
+            _playbackIconRefreshTimer = null;
         }
 
         _keyboardHookService.HotkeyPressed -= KeyboardHookService_OnHotkeyPressed;
@@ -4649,7 +4751,137 @@ public partial class MainWindow : Window, IControlBrowser
       (document.documentElement || document.head || document.body).appendChild(s);
     }
   } catch (_) {}
+
+  // 标题栏播放键的图标跟着视频走：只在顶层页面，视频开始 / 暂停 / 播完 / 换片时按热键脚本同一规则取目标视频
+  //（第一个有尺寸的，没有就第一个），状态变了才告诉主窗（见 BrowserView_OnWebMessageReceived）；文档一创建先报一次（没视频算暂停）
+  try {
+    if (window.top === window && window.chrome && window.chrome.webview && !window.__gbPlaybackWatch) {
+      window.__gbPlaybackWatch = true;
+      let last = '';
+      const report = () => {
+        const videos = Array.from(document.querySelectorAll('video'));
+        const video = videos.find(v => {
+          const rect = v.getBoundingClientRect();
+          return rect.width > 0 && rect.height > 0;
+        }) || videos[0];
+        const state = video && !video.paused ? 'playing' : 'paused';
+        if (state !== last) {
+          last = state;
+          window.chrome.webview.postMessage('gb-playback:' + state);
+        }
+      };
+      for (const type of ['play', 'playing', 'pause', 'ended', 'emptied', 'loadstart']) {
+        document.addEventListener(type, report, true);
+      }
+      report();
+    }
+  } catch (_) {}
 })();
+""";
+
+    // 页面报给主窗的播放状态（见 PageBootstrapScript）；网页都能发消息，只认这两个，其它一律不理
+    private const string PlaybackStatePlayingMessage = "gb-playback:playing";
+    private const string PlaybackStatePausedMessage = "gb-playback:paused";
+
+    /// <summary>页面报来的播放状态消息：是两种之一时返回 true，<paramref name="playing"/> 为是否在播放。</summary>
+    internal static bool TryParsePlaybackStateMessage(string? message, out bool playing)
+    {
+        playing = string.Equals(message, PlaybackStatePlayingMessage, StringComparison.Ordinal);
+        return playing || string.Equals(message, PlaybackStatePausedMessage, StringComparison.Ordinal);
+    }
+
+    public bool IsVideoPlaying => _isVideoPlaying;
+
+    /// <summary>
+    /// 记下页面视频是否在播放，播放键显示点下去会做的事：播放中显示暂停，暂停 / 没有视频显示播放。
+    /// 标题栏的在这里改，控制台工具栏的随 <see cref="BrowserStateChangeKind.Playback"/> 刷新。
+    /// </summary>
+    private void SetVideoPlaying(bool playing)
+    {
+        TitleBarPlaybackIcon.Text = playing ? OsdGlyphPause : OsdGlyphPlay;
+        if (_isVideoPlaying != playing)
+        {
+            _isVideoPlaying = playing;
+            NotifyBrowserState(BrowserStateChangeKind.Playback);
+        }
+    }
+
+    private void BrowserView_OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        if (!IsCurrentBrowserEventSender(sender))
+        {
+            return;
+        }
+
+        string? message;
+        try
+        {
+            message = e.TryGetWebMessageAsString();
+        }
+        catch (ArgumentException)
+        {
+            // 网页发的不是字符串（postMessage 对象等）：不是我们的消息
+            return;
+        }
+
+        if (TryParsePlaybackStateMessage(message, out var playing))
+        {
+            SetVideoPlaying(playing);
+        }
+    }
+
+    /// <summary>
+    /// 同一文档里换地址（B 站点相关推荐等）时补读一次播放状态：视频元素可能被直接移除、不发任何事件，图标会停在「暂停」。
+    /// 页面换片要一会儿，停手 <see cref="PlaybackIconRefreshDelay"/> 后再读；不带用户手势（后台行为）。
+    /// </summary>
+    private void SchedulePlaybackIconRefresh()
+    {
+        if (_playbackIconRefreshTimer is null)
+        {
+            _playbackIconRefreshTimer = new DispatcherTimer { Interval = PlaybackIconRefreshDelay };
+            _playbackIconRefreshTimer.Tick += PlaybackIconRefreshTimer_OnTick;
+        }
+
+        _playbackIconRefreshTimer.Stop();
+        _playbackIconRefreshTimer.Start();
+    }
+
+    private async void PlaybackIconRefreshTimer_OnTick(object? sender, EventArgs e)
+    {
+        _playbackIconRefreshTimer?.Stop();
+        CoreWebView2? core;
+        try
+        {
+            core = BrowserView.CoreWebView2;
+        }
+        catch
+        {
+            return;
+        }
+
+        if (_isShuttingDown || !_browserReady || core is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await EvaluatePageScriptAsync(core, PlaybackStateScript, userGesture: false).ConfigureAwait(true);
+            if (!_isShuttingDown && result is not null && ReferenceEquals(core, _browserEventCore))
+            {
+                SetVideoPlaying(result == "playing");
+            }
+        }
+        catch
+        {
+            // 页面正在跳转、浏览器进程退出等：这次不改，之后的播放事件会再报
+        }
+    }
+
+    /// <summary>读目标视频是否在播放：'playing' / 'paused'，没有视频为 'no-video'。只读不改，补读播放图标用。</summary>
+    private const string PlaybackStateScript = "(() => {\n" + FindVideoScript + "\n" + """
+  return video.paused ? 'paused' : 'playing';
+})()
 """;
 
     /// <summary>标题栏当前该怎么显示（常驻 / 换成控制按钮 / 要不要点击层），按模式与设置算出。</summary>

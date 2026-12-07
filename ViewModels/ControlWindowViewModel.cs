@@ -235,6 +235,12 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
     public string PlaybackTooltip =>
         LocalizationService.Format("Toolbar.PlaybackTooltip", FormatHotkey(HotkeySlot.Playback));
 
+    /// <summary>
+    /// 播放按钮图标，和主窗标题栏的一样显示点下去会做的事：视频在播放时显示暂停（E769），暂停 / 没有视频时显示播放（E768）。
+    /// 状态来自页面的播放事件（见 <see cref="IControlBrowser.IsVideoPlaying"/>）。
+    /// </summary>
+    public string PlaybackGlyph => _browser.IsVideoPlaying ? "" : "";
+
     /// <summary>鼠标穿透说明 tooltip（含模式快捷键：穿透时只能按它回浏览模式调整）；触屏模式下说明这项不生效。</summary>
     public string ClickThroughTooltip => _browser.TouchMode
         ? LocalizationService.Get("Settings.TouchModeOverrides")
@@ -654,6 +660,11 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
             && ShouldToast(_browser.LastStatusLevel))
         {
             ShowToast(StatusMessage, _browser.LastStatusLevel);
+        }
+
+        if (kind.HasFlag(BrowserStateChangeKind.Playback))
+        {
+            OnPropertyChanged(nameof(PlaybackGlyph));
         }
 
         if (kind.HasFlag(BrowserStateChangeKind.Appearance))

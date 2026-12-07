@@ -317,6 +317,8 @@
   <sys:String x:Key="Status.ReloadFailed">刷新失败: {0}</sys:String>
   <sys:String x:Key="Status.FavoriteAdded">已收藏当前页面。</sys:String>
   <sys:String x:Key="Status.FavoriteAddFailed">收藏失败: {0}</sys:String>
+  <sys:String x:Key="Status.FavoritesFull">收藏已满（{0} 条），先删掉一些再收藏。</sys:String>
+  <sys:String x:Key="Status.FavoriteUnsupported">这个页面不能收藏：只支持 http/https 网址。</sys:String>
   <sys:String x:Key="Status.FavoriteRemoved">已取消收藏。</sys:String>
   <sys:String x:Key="Status.FavoriteRemoveFailed">取消收藏失败: {0}</sys:String>
   <sys:String x:Key="Status.HistoryRemoved">已从历史记录中移除。</sys:String>

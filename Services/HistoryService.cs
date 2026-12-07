@@ -16,8 +16,8 @@ public sealed class HistoryService : UrlEntryStore<HistoryEntry>
     {
     }
 
-    /// <summary>追加 / 更新一条浏览记录（同一网址移到最前）。内存立即生效，写盘防抖合并。</summary>
-    public Task AddEntryAsync(string url, string title) => UpsertAsync(url, title);
+    /// <summary>追加 / 更新一条浏览记录（同一网址移到最前，满了挤掉最旧的）。内存立即生效，写盘防抖合并。</summary>
+    public Task AddEntryAsync(string url, string title) => UpsertAsync(url, title, rejectWhenFull: false);
 
     internal static List<HistoryEntry> SanitizeEntries(IEnumerable<HistoryEntry?> loaded) =>
         Sanitize(loaded, AppConfig.Data.MaxHistoryEntries);

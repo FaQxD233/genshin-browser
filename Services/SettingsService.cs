@@ -40,14 +40,26 @@ public sealed class SettingsService : IDisposable
         return Normalize(settings);
     }
 
-    public async Task SaveAsync(AppSettings settings)
+    public Task SaveAsync(AppSettings settings) =>
+        _writeBlocked ? Task.CompletedTask : SaveSnapshotAsync(Sanitize(CreateSnapshot(settings)));
+
+    /// <summary>
+    /// 关机 / 注销时用：当场取快照，写盘放到线程池、全程不回调用方线程，UI 线程可以同步等它写完
+    /// （<see cref="SaveAsync"/> 若一路同步完成，写盘里不带 ConfigureAwait(false) 的等待会想回 UI 线程，同步等就死锁）。
+    /// </summary>
+    public Task SaveDetachedAsync(AppSettings settings)
     {
         if (_writeBlocked)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         var snapshot = Sanitize(CreateSnapshot(settings));
+        return Task.Run(() => SaveSnapshotAsync(snapshot));
+    }
+
+    private async Task SaveSnapshotAsync(AppSettings snapshot)
+    {
         var requestVersion = Interlocked.Increment(ref _saveRequestVersion);
 
         try

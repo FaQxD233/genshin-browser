@@ -314,6 +314,9 @@ public sealed class DownloadsService : IDisposable
     /// <summary>立即写入尚未落盘的改动。关闭前在 UI 线程调用（快照要读下载列表）；Dispose 不再写盘。</summary>
     public Task FlushAsync() => _saver?.FlushAsync() ?? Task.CompletedTask;
 
+    /// <summary>关机 / 注销时用：在 UI 线程上取快照，写盘不回 UI 线程，可以同步等它（见 <see cref="DebouncedJsonSaver{TSnapshot}.FlushDetachedAsync"/>）。</summary>
+    public Task FlushForSessionEndAsync() => _saver?.FlushDetachedAsync() ?? Task.CompletedTask;
+
     public void Dispose() => _saver?.Dispose();
 
     private void QueuePersist() => _saver?.MarkChanged();

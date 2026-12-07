@@ -4,7 +4,7 @@ using GenshinBrowser.Utils;
 namespace GenshinBrowser.Services;
 
 /// <summary>
-/// 收藏与浏览记录共用：按网址（归一后、忽略大小写）去重的条目列表，最新的在前，超过上限丢掉最旧的。
+/// 收藏与浏览记录共用：按网址（归一后、忽略大小写）去重的条目列表，最新的在前；满了新增时收藏拒收、浏览记录丢掉最旧的（见 <see cref="UpsertAsync"/>）。
 /// 内存立即生效，写盘交给 <see cref="DebouncedJsonSaver{TSnapshot}"/>；启动时异步加载，读不出来时原文件改名保留（见 <see cref="DataFile"/>）。
 /// </summary>
 public abstract class UrlEntryStore<T> : IDisposable
@@ -134,6 +134,9 @@ public abstract class UrlEntryStore<T> : IDisposable
     /// <summary>立即写入尚未落盘的改动。关闭应用前应调用；Dispose 不再写盘。</summary>
     public Task FlushAsync() => _saver.FlushAsync();
 
+    /// <summary>关机 / 注销时用：写盘不回调用方线程，UI 线程上可以同步等它（见 <see cref="DebouncedJsonSaver{TSnapshot}.FlushDetachedAsync"/>）。</summary>
+    public Task FlushForSessionEndAsync() => _saver.FlushDetachedAsync();
+
     public void Dispose()
     {
         // 关闭路径应先 await FlushAsync()；此处不再同步写盘，避免 UI 关闭时卡死。
@@ -141,12 +144,16 @@ public abstract class UrlEntryStore<T> : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>新增或更新一条（同一网址移到最前）。内存立即生效，写盘防抖合并。</summary>
-    protected Task UpsertAsync(string url, string title)
+    /// <summary>
+    /// 新增或更新一条（同一网址移到最前）。内存立即生效，写盘防抖合并。
+    /// 列表满了、网址又是新的时：<paramref name="rejectWhenFull"/> 为 true 不收（收藏：用户自己挑的，不能悄悄删），
+    /// 为 false 挤掉最旧的（浏览记录本来就是滚动的）。
+    /// </summary>
+    protected Task<EntryAddResult> UpsertAsync(string url, string title, bool rejectWhenFull)
     {
         if (!EntryText.TryNormalizeHttpUrl(url, out var normalizedUrl))
         {
-            return Task.CompletedTask;
+            return Task.FromResult(EntryAddResult.InvalidUrl);
         }
 
         var safeTitle = EntryText.TruncateTitle(title);
@@ -161,6 +168,10 @@ public abstract class UrlEntryStore<T> : IDisposable
             if (_urlSet.Contains(normalizedUrl))
             {
                 _entries.RemoveAll(entry => string.Equals(entry.Url, normalizedUrl, StringComparison.OrdinalIgnoreCase));
+            }
+            else if (rejectWhenFull && _entries.Count >= _maxEntries)
+            {
+                return Task.FromResult(EntryAddResult.Full);
             }
 
             _entries.Insert(0, Create(normalizedUrl, safeTitle, DateTime.UtcNow));
@@ -179,7 +190,7 @@ public abstract class UrlEntryStore<T> : IDisposable
         }
 
         _saver.MarkChanged();
-        return Task.CompletedTask;
+        return Task.FromResult(EntryAddResult.Added);
     }
 
     /// <summary>

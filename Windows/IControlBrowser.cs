@@ -39,6 +39,11 @@ public interface IControlBrowser
     bool IsNavigating { get; }
 
     /// <summary>
+    /// 页面视频是否在播放（页面播放事件报来的，标题栏与控制台的播放键据此显示暂停 / 播放图标）；变化时发 <see cref="BrowserStateChangeKind.Playback"/>。
+    /// </summary>
+    bool IsVideoPlaying { get; }
+
+    /// <summary>
     /// 最近一次状态消息的级别，供控制窗决定是否弹出 Toast。
     /// </summary>
     StatusLevel LastStatusLevel { get; }

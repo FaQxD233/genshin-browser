@@ -104,6 +104,29 @@ internal sealed class DebouncedJsonSaver<TSnapshot> : IDisposable
         }
     }
 
+    /// <summary>
+    /// 关机 / 注销时用：当场在调用方线程取快照（下载列表只能在 UI 线程上读），写盘放到线程池、全程不回调用方线程，
+    /// UI 线程可以同步等它写完。<see cref="FlushAsync"/> 要回调用方线程取下一轮快照，在 UI 线程上同步等它会死锁。
+    /// </summary>
+    public Task FlushDetachedAsync()
+    {
+        CancelPendingSave();
+        TSnapshot snapshot;
+        int version;
+        lock (_syncRoot)
+        {
+            if (_disposed || _writeBlocked || _version == _savedVersion)
+            {
+                return Task.CompletedTask;
+            }
+
+            version = _version;
+            snapshot = _createSnapshot();
+        }
+
+        return Task.Run(() => SaveAsync(snapshot, version, CancellationToken.None));
+    }
+
     public void Dispose()
     {
         lock (_syncRoot)

@@ -137,8 +137,8 @@
         <Button Style="{StaticResource IconButton}" Width="34" Height="30" Margin="0,0,6,0" Padding="0"
                 Command="{Binding TogglePlaybackCommand}" ToolTip="{Binding PlaybackTooltip}"
                 AutomationProperties.Name="{DynamicResource Toolbar.PlaybackName}">
-          <!-- E768=播放（E769 是暂停图标，暂停状态下显示它会让人误以为正在播放） -->
-          <TextBlock Style="{StaticResource Mdl2IconText}" Text="&#xE768;" FontSize="13"/>
+          <!-- 跟着页面视频状态走（与主窗标题栏同一份状态）：播放中显示暂停 E769，暂停 / 没有视频显示播放 E768 -->
+          <TextBlock Style="{StaticResource Mdl2IconText}" Text="{Binding PlaybackGlyph}" FontSize="13"/>
         </Button>
         <Button x:Name="SettingsButton" Style="{StaticResource ToolbarToggleButton}" Tag="{Binding IsSettingsExpanded}"
                 Width="34" Height="30" Margin="0,0,6,0"
