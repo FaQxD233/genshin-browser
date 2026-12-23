@@ -22,6 +22,20 @@ public sealed class ResourceDictionaryKeyTests
         Assert.Empty(rightKeys.Except(leftKeys));
     }
 
+    /// <summary>XAML 会把文案里的换行当普通空白合并成空格或去掉，要保留就得写 xml:space="preserve"。</summary>
+    [Theory]
+    [InlineData("Resources/i18n/Strings.zh-CN.xaml")]
+    [InlineData("Resources/i18n/Strings.en-US.xaml")]
+    public void MultilineStrings_PreserveWhitespace(string relativePath)
+    {
+        var multiline = XDocument.Load(Path.Combine(RepositoryRoot(), relativePath)).Root!.Elements()
+            .Where(element => element.Value.Contains('\n'))
+            .ToList();
+
+        Assert.NotEmpty(multiline);
+        Assert.All(multiline, element => Assert.Equal("preserve", (string?)element.Attribute(XNamespace.Xml + "space")));
+    }
+
     private static HashSet<string> ReadKeys(string relativePath)
     {
         XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";

@@ -1,4 +1,5 @@
 using GenshinBrowser.Models;
+using GenshinBrowser.Services;
 using GenshinBrowser.Utils;
 
 namespace GenshinBrowser.ViewModels;
@@ -9,18 +10,17 @@ public sealed class ControlItemViewModel : ViewModelBase, IEquatable<ControlItem
     private string _displayUrl = string.Empty;
     private string _title = string.Empty;
     private string _timeDisplay = string.Empty;
+    private bool _isMissing;
+    // 分组里的条目：右边不显示时间，网址标「链接」
+    private readonly bool _isInGroup;
     // 缓存上次格式化时间，避免未变化时重复 FormatRelativeTime（资源查找 + 字符串分配）
     private DateTime _lastFormattedUtc;
     // 上次格式化时的本地日期：相对时间文案（今天/昨天）跨天后必须重算，即使时间戳未变
     private DateTime _lastFormattedLocalDate;
 
-    public ControlItemViewModel(HistoryEntry item)
+    public ControlItemViewModel(IUrlEntry item, bool isInGroup = false)
     {
-        Update(item);
-    }
-
-    public ControlItemViewModel(FavoriteEntry item)
-    {
+        _isInGroup = isInGroup;
         Update(item);
     }
 
@@ -32,11 +32,17 @@ public sealed class ControlItemViewModel : ViewModelBase, IEquatable<ControlItem
             if (SetProperty(ref _url, value))
             {
                 DisplayUrl = EntryText.ToDisplayUrl(value);
+                OnPropertyChanged(nameof(Address));
             }
         }
     }
 
-    /// <summary>列表第二行的简短网址；完整网址（<see cref="Url"/>）用于打开与悬停提示。</summary>
+    /// <summary>悬停提示和复制用的完整地址：网址，本地视频是文件路径。</summary>
+    public string Address => LocalVideo.ToAddress(Url);
+
+    public bool IsLocalVideo => LocalVideo.TryGetPath(Url, out _);
+
+    /// <summary>列表第二行的简短地址；完整的见 <see cref="Address"/>。</summary>
     public string DisplayUrl
     {
         get => _displayUrl;
@@ -52,32 +58,45 @@ public sealed class ControlItemViewModel : ViewModelBase, IEquatable<ControlItem
     public string TimeDisplay
     {
         get => _timeDisplay;
-        private set => SetProperty(ref _timeDisplay, value);
+        private set
+        {
+            if (SetProperty(ref _timeDisplay, value))
+            {
+                OnPropertyChanged(nameof(SideText));
+            }
+        }
     }
 
-    public void Update(HistoryEntry item)
+    /// <summary>本地视频的文件已经不在了：列表里变淡。只有分组页会检查。</summary>
+    public bool IsMissing
+    {
+        get => _isMissing;
+        set
+        {
+            if (SetProperty(ref _isMissing, value))
+            {
+                OnPropertyChanged(nameof(SideText));
+            }
+        }
+    }
+
+    /// <summary>标题右边的小字：收藏和历史是时间；分组里网址标「链接」，不在的文件标「找不到」。</summary>
+    public string SideText => !_isInGroup ? TimeDisplay
+        : IsMissing ? LocalizationService.Get("Groups.Missing")
+        : IsLocalVideo ? string.Empty
+        : LocalizationService.Get("Groups.Link");
+
+    public void Update(IUrlEntry item)
     {
         Url = item.Url;
         Title = item.Title;
         // 仅在时间戳或本地日期变化时才重新格式化；同一条历史被反复刷新时跳过资源查找与字符串分配。
         // 日期参与判定使跨午夜后第一次 Update 即刷新「今天/昨天」文案。
-        if (_lastFormattedUtc != item.VisitedAt || _lastFormattedLocalDate != DateTime.Now.Date)
+        if (_lastFormattedUtc != item.Timestamp || _lastFormattedLocalDate != DateTime.Now.Date)
         {
-            _lastFormattedUtc = item.VisitedAt;
+            _lastFormattedUtc = item.Timestamp;
             _lastFormattedLocalDate = DateTime.Now.Date;
-            TimeDisplay = TimeFormatter.FormatRelativeTime(item.VisitedAt);
-        }
-    }
-
-    public void Update(FavoriteEntry item)
-    {
-        Url = item.Url;
-        Title = item.Title;
-        if (_lastFormattedUtc != item.SavedAt || _lastFormattedLocalDate != DateTime.Now.Date)
-        {
-            _lastFormattedUtc = item.SavedAt;
-            _lastFormattedLocalDate = DateTime.Now.Date;
-            TimeDisplay = TimeFormatter.FormatRelativeTime(item.SavedAt);
+            TimeDisplay = TimeFormatter.FormatRelativeTime(item.Timestamp);
         }
     }
 
@@ -89,20 +108,8 @@ public sealed class ControlItemViewModel : ViewModelBase, IEquatable<ControlItem
             _lastFormattedLocalDate = DateTime.Now.Date;
             TimeDisplay = TimeFormatter.FormatRelativeTime(_lastFormattedUtc);
         }
-    }
 
-    public void UpdateFrom(ControlItemViewModel item)
-    {
-        Url = item.Url;
-        Title = item.Title;
-        // TimeDisplay 参与比较：跨天刷新只改 TimeDisplay 不改时间戳，
-        // 若仅比较时间戳会跳过同步，可见列表拿不到刷新后的相对时间文案。
-        if (_lastFormattedUtc != item._lastFormattedUtc ||
-            !string.Equals(TimeDisplay, item.TimeDisplay, StringComparison.Ordinal))
-        {
-            _lastFormattedUtc = item._lastFormattedUtc;
-            TimeDisplay = item.TimeDisplay;
-        }
+        OnPropertyChanged(nameof(SideText));
     }
 
     public bool Equals(ControlItemViewModel? other)

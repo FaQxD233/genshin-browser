@@ -13,7 +13,7 @@ on:
         type: boolean
         default: true
       bundle_webview2:
-        description: "Also build the full package with bundled WebView2 (fixed version)"
+        description: "Also build the full package with bundled WebView2 (fixed version), yt-dlp and ffmpeg"
         required: true
         type: boolean
         default: true
@@ -100,7 +100,7 @@ jobs:
       - name: Restore win-x64 runtime
         run: dotnet restore GenshinBrowser.csproj -r win-x64 -p:TreatWarningsAsErrors=true
 
-      # 与本地发布同一个脚本：发布、加 Evergreen 安装程序 / 内置固定版本运行时、两种包的自检
+      # 与本地发布同一个脚本：发布、加 Evergreen 安装程序 / 内置固定版本运行时和视频下载组件、两种包的自检
       - name: Publish and verify packages
         shell: pwsh
         env:
@@ -168,7 +168,7 @@ jobs:
             ### 下载说明
 
             - `GenshinBrowser-${{ env.RELEASE_VERSION }}-win-x64.zip`（标准版）：使用系统里的 WebView2 运行时，没有安装时首次启动会自动静默安装。
-            ${{ inputs.bundle_webview2 && format('- `GenshinBrowser-{0}-win-x64-full.zip`（完整版）：内置 WebView2 运行时（固定版本 {1}），不依赖系统里的 WebView2，系统更新也不会改变它的行为；下载包较大。', env.RELEASE_VERSION, env.WEBVIEW2_FIXED_VERSION) || '' }}
+            ${{ inputs.bundle_webview2 && format('- `GenshinBrowser-{0}-win-x64-full.zip`（完整版）：内置 WebView2 运行时（固定版本 {1}），不依赖系统里的 WebView2，系统更新也不会改变它的行为；还带上了下载视频用的 yt-dlp 和 ffmpeg（标准版第一次下载视频时再装）；下载包较大。', env.RELEASE_VERSION, env.WEBVIEW2_FIXED_VERSION) || '' }}
 
             解压后运行 `GenshinBrowser.exe`。
 

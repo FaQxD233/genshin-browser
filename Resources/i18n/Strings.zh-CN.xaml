@@ -23,15 +23,17 @@
   <sys:String x:Key="Mode.FirstFloatingHintTouch">已进入浮窗（触屏模式）：点视频区会落到下层窗口，用标题栏的按钮控制视频，点模式按钮（或按 {0}）回到浏览。</sys:String>
 
   <!-- Top toolbar；{0}=当前播放快捷键 -->
+  <!-- 控制台侧栏各页 -->
+  <sys:String x:Key="Page.Favorites">收藏</sys:String>
+  <sys:String x:Key="Page.History">历史</sys:String>
+  <sys:String x:Key="Page.Groups">分组</sys:String>
+  <sys:String x:Key="Page.Downloads">下载</sys:String>
+  <sys:String x:Key="Page.Keys">按键</sys:String>
+  <sys:String x:Key="Page.Settings">设置</sys:String>
   <sys:String x:Key="Toolbar.PlaybackTooltip">控制视频播放/暂停 ({0})</sys:String>
   <sys:String x:Key="Toolbar.PlaybackName">播放或暂停</sys:String>
-  <sys:String x:Key="Toolbar.SettingsTooltip">设置</sys:String>
-  <sys:String x:Key="Toolbar.SettingsName">设置</sys:String>
-  <sys:String x:Key="Toolbar.DownloadsTooltip">下载管理</sys:String>
-  <sys:String x:Key="Toolbar.DownloadsName">下载管理</sys:String>
 
   <!-- Settings panel -->
-  <sys:String x:Key="Settings.Title">设置</sys:String>
   <sys:String x:Key="Settings.Opacity">不透明度</sys:String>
   <sys:String x:Key="Settings.OpacityOutTooltip">降低不透明度</sys:String>
   <sys:String x:Key="Settings.OpacityInTooltip">提高不透明度</sys:String>
@@ -49,9 +51,6 @@
   <sys:String x:Key="Settings.SeekBackward">倒退 5 秒</sys:String>
   <sys:String x:Key="Settings.SeekForward">快进 5 秒</sys:String>
   <sys:String x:Key="Settings.HotkeyScope">热键范围</sys:String>
-  <sys:String x:Key="Keys.Title">按键绑定</sys:String>
-  <sys:String x:Key="Toolbar.KeysTooltip">按键绑定（快捷键与生效范围）</sys:String>
-  <sys:String x:Key="Toolbar.KeysName">按键绑定</sys:String>
   <sys:String x:Key="Toolbar.TouchModeName">触屏模式</sys:String>
   <sys:String x:Key="Toolbar.TouchModeTooltip">触屏模式：浮窗自动穿透，标题栏常驻并换成倒退、播放 / 暂停、快进按钮（整条标题栏可以点）。设置里的鼠标穿透、控制按钮、隐藏标题栏不受影响，关掉触屏模式就回到它们。</sys:String>
   <sys:String x:Key="Settings.HotkeyScopeTooltip">全局热键（K、F8、F7、;、' 等）在哪些前台程序中响应</sys:String>
@@ -76,17 +75,15 @@
   <sys:String x:Key="Settings.LanguageEn">English</sys:String>
   <sys:String x:Key="Settings.ConfigExport">导出配置</sys:String>
   <sys:String x:Key="Settings.ConfigImport">导入配置</sys:String>
-  <sys:String x:Key="Settings.ConfigExportTooltip">窗口、设置、快捷键、收藏、浏览记录和当前页面（不含登录状态）</sys:String>
+  <sys:String x:Key="Settings.ConfigExportTooltip">窗口、设置、快捷键、收藏、浏览记录、分组和当前页面（不含登录状态）</sys:String>
   <sys:String x:Key="Settings.ConfigImportTooltip">导入后立即生效，导入前自动备份当前配置</sys:String>
   <sys:String x:Key="Settings.ManageConfig">管理配置</sys:String>
   <sys:String x:Key="Settings.ManageConfigTooltip">导入、导出配置，更改数据目录，恢复默认设置</sys:String>
   <sys:String x:Key="Settings.DataDirectory">数据目录</sys:String>
-  <sys:String x:Key="Settings.DataDirectoryTooltip">设置、收藏、浏览记录和登录状态保存的位置</sys:String>
+  <sys:String x:Key="Settings.DataDirectoryTooltip">设置、收藏、浏览记录、分组和登录状态保存的位置</sys:String>
   <sys:String x:Key="Settings.WindowSize">窗口大小</sys:String>
   <sys:String x:Key="Settings.Width">宽</sys:String>
   <sys:String x:Key="Settings.Height">高</sys:String>
-  <sys:String x:Key="Settings.ApplySize">应用</sys:String>
-  <sys:String x:Key="Settings.ApplySizeTooltip">应用输入的宽高到浏览器窗口</sys:String>
   <sys:String x:Key="Settings.MoveTopRight">右上</sys:String>
   <sys:String x:Key="Settings.MoveTopRightTooltip">贴到工作区右上角（无空隙）</sys:String>
   <sys:String x:Key="Settings.PercentUnit">%</sys:String>
@@ -104,9 +101,6 @@
   <sys:String x:Key="Settings.MoveBottomRightTooltip">贴到工作区右下角（无空隙）</sys:String>
   <!-- 浮窗鼠标穿透；{0}=当前模式快捷键 -->
   <sys:String x:Key="Settings.ClickThrough">鼠标穿透</sys:String>
-  <!-- 通用开关状态文字（ToggleSwitch 右侧） -->
-  <sys:String x:Key="Toggle.Off">关闭</sys:String>
-  <sys:String x:Key="Toggle.On">开启</sys:String>
   <sys:String x:Key="Settings.ClickThroughTooltip">浮窗模式下点击直接落到下层窗口（如游戏）。开启后浮窗内无法点击和拖动（开着控制按钮、标题栏常驻时，标题栏除外），按 {0} 回到浏览模式调整。</sys:String>
   <!-- 触屏模式下浮窗三项（鼠标穿透、控制按钮、隐藏标题栏）置灰时的说明 -->
   <sys:String x:Key="Settings.TouchModeOverrides">触屏模式下不生效：浮窗固定穿透，标题栏常驻并显示控制按钮。关掉触屏模式（右上角）后按这里的设置。</sys:String>
@@ -121,14 +115,31 @@
   <sys:String x:Key="Toast.InvalidZoom">请输入 25–500 的缩放百分比</sys:String>
 
   <!-- Downloads -->
-  <sys:String x:Key="Downloads.Title">下载任务</sys:String>
   <sys:String x:Key="Downloads.ClearFinished">清除已结束</sys:String>
   <sys:String x:Key="Downloads.ClearFinishedTooltip">清除已完成 / 已取消 / 已中断的记录</sys:String>
-  <sys:String x:Key="Downloads.Empty">暂无下载任务&#x0a;文件下载会出现在这里</sys:String>
-  <sys:String x:Key="Downloads.OpenFile">打开文件</sys:String>
+  <sys:String x:Key="Downloads.CancelAll">全部取消</sys:String>
+  <sys:String x:Key="Downloads.CancelAllTitle">取消 {0} 个下载？</sys:String>
+  <sys:String x:Key="Downloads.CancelAllBody">没下完的部分会删掉。</sys:String>
+  <sys:String x:Key="Downloads.KeepDownloading">继续下载</sys:String>
+  <sys:String x:Key="Downloads.Empty" xml:space="preserve">暂无下载任务&#x0a;下载的文件和视频会出现在这里</sys:String>
+  <sys:String x:Key="Downloads.Open">打开</sys:String>
+  <sys:String x:Key="Downloads.Play">播放</sys:String>
+  <sys:String x:Key="Downloads.ShowLog">日志</sys:String>
+  <sys:String x:Key="Downloads.HideLog">收起日志</sys:String>
+  <sys:String x:Key="Downloads.CopyLog">复制日志</sys:String>
+  <!-- {0}=状态 {1}=大小或清晰度 -->
+  <sys:String x:Key="Downloads.StatusWithSize">{0}，{1}</sys:String>
+  <!-- {0}=速度 {1}=剩余时间 -->
+  <sys:String x:Key="Downloads.SecondsLeft">{0}，剩 {1} 秒</sys:String>
+  <sys:String x:Key="Downloads.MinutesLeft">{0}，剩 {1} 分钟</sys:String>
+  <sys:String x:Key="Downloads.Stage.Queued">排队中</sys:String>
+  <sys:String x:Key="Downloads.Stage.Parsing">正在解析</sys:String>
+  <sys:String x:Key="Downloads.Stage.Preparing">正在准备</sys:String>
+  <sys:String x:Key="Downloads.Stage.Video">正在下载视频</sys:String>
+  <sys:String x:Key="Downloads.Stage.Audio">正在下载音频</sys:String>
+  <sys:String x:Key="Downloads.Stage.Merging">正在合成</sys:String>
   <sys:String x:Key="Downloads.OpenFolder">打开所在文件夹</sys:String>
-  <sys:String x:Key="Downloads.Cancel">取消下载</sys:String>
-  <sys:String x:Key="Downloads.Retry">重试下载</sys:String>
+  <sys:String x:Key="Downloads.Retry">重试</sys:String>
   <sys:String x:Key="Downloads.State.InProgress">下载中</sys:String>
   <sys:String x:Key="Downloads.State.Completed">已完成</sys:String>
   <sys:String x:Key="Downloads.State.Canceled">已取消</sys:String>
@@ -138,25 +149,148 @@
   <!-- Address bar / navigation -->
   <sys:String x:Key="Nav.Back">后退</sys:String>
   <sys:String x:Key="Nav.Forward">前进</sys:String>
-  <sys:String x:Key="Nav.Open">打开</sys:String>
   <sys:String x:Key="Nav.Reload">刷新</sys:String>
-  <sys:String x:Key="Nav.AddressPlaceholder">输入网址或搜索...</sys:String>
-  <sys:String x:Key="Nav.AddressTooltip">输入网址或搜索...</sys:String>
+  <sys:String x:Key="Nav.OpenVideo">打开视频</sys:String>
+  <sys:String x:Key="Nav.OpenFolder">打开文件夹</sys:String>
+  <sys:String x:Key="Nav.CopyAddress">复制地址</sys:String>
+  <sys:String x:Key="Toast.AddressCopied">已复制地址</sys:String>
+  <sys:String x:Key="Nav.AddressPlaceholder">输入网址或视频路径，或搜索收藏、历史和分组</sys:String>
 
   <!-- Favorites / history -->
   <sys:String x:Key="Fav.Add">收藏当前页</sys:String>
   <sys:String x:Key="Fav.Added">已收藏</sys:String>
-  <sys:String x:Key="Fav.Tab">收藏夹</sys:String>
-  <sys:String x:Key="History.Tab">浏览记录</sys:String>
-  <sys:String x:Key="Search.Placeholder">搜索...</sys:String>
-  <sys:String x:Key="Search.Tooltip">搜索当前列表</sys:String>
-  <sys:String x:Key="Empty.Favorites">暂无收藏&#x0a;打开视频后点 ☆ 即可添加</sys:String>
-  <sys:String x:Key="Empty.History">暂无浏览记录&#x0a;访问过的页面会出现在这里</sys:String>
-  <sys:String x:Key="Empty.NoMatch">未找到匹配项&#x0a;试试其它关键词</sys:String>
+  <!-- 地址栏筛选列表：{0}=条数 {1}=关键词；回车提示 {0}=关键词 -->
+  <sys:String x:Key="Search.MatchCount">{0} 条匹配「{1}」</sys:String>
+  <sys:String x:Key="Search.EnterHint">按回车，在 B 站搜索「{0}」</sys:String>
+  <sys:String x:Key="Empty.Favorites" xml:space="preserve">暂无收藏&#x0a;打开视频后点 ☆ 即可添加</sys:String>
+  <sys:String x:Key="Empty.History" xml:space="preserve">暂无浏览记录&#x0a;访问过的页面会出现在这里</sys:String>
+  <sys:String x:Key="Empty.NoMatch" xml:space="preserve">未找到匹配项&#x0a;试试其它关键词</sys:String>
   <sys:String x:Key="Context.Open">打开</sys:String>
   <sys:String x:Key="Context.CopyLink">复制链接</sys:String>
+  <sys:String x:Key="Context.CopyPath">复制路径</sys:String>
   <sys:String x:Key="Context.RemoveFavorite">删除收藏</sys:String>
   <sys:String x:Key="Context.RemoveHistory">从历史中移除</sys:String>
+  <sys:String x:Key="Context.AddToGroup">加入分组</sys:String>
+  <sys:String x:Key="Context.RemoveFromGroup">从分组中移除</sys:String>
+  <!-- 选了好几条时：{0}=菜单文字 {1}=条数 -->
+  <sys:String x:Key="Context.WithCount">{0}（{1}）</sys:String>
+  <sys:String x:Key="Remove.ManyTitle">移除选中的 {0} 条？</sys:String>
+  <sys:String x:Key="Remove.ManyBody">只从这个列表里移除，视频文件不会删。</sys:String>
+  <sys:String x:Key="Remove.Confirm">移除</sys:String>
+
+  <!-- 分组 -->
+  <sys:String x:Key="Empty.Groups" xml:space="preserve">暂无分组&#x0a;打开一个文件夹，或者新建一个再往里加</sys:String>
+  <sys:String x:Key="Empty.Group" xml:space="preserve">分组里还没有内容&#x0a;在收藏、历史里点右键，或者点地址栏加进来</sys:String>
+  <sys:String x:Key="Groups.DefaultName">分组</sys:String>
+  <sys:String x:Key="Groups.New">新建分组</sys:String>
+  <sys:String x:Key="Groups.NewMenu">新建分组...</sys:String>
+  <sys:String x:Key="Groups.Create">新建</sys:String>
+  <sys:String x:Key="Groups.Back">返回分组列表</sys:String>
+  <sys:String x:Key="Groups.More">更多</sys:String>
+  <sys:String x:Key="Groups.Play">连续播放</sys:String>
+  <sys:String x:Key="Groups.PlayTooltip">从头连续播放里面的本地视频，网址和找不到的文件跳过</sys:String>
+  <sys:String x:Key="Groups.Ascending">顺序</sys:String>
+  <sys:String x:Key="Groups.Descending">倒序</sys:String>
+  <sys:String x:Key="Groups.OrderTooltip">一个放完接着放下一个，还是上一个</sys:String>
+  <sys:String x:Key="Groups.OpenFolder">打开这个文件夹</sys:String>
+  <sys:String x:Key="Groups.FolderMissing">{0}（找不到这个文件夹）</sys:String>
+  <sys:String x:Key="Groups.Count">{0} 个</sys:String>
+  <sys:String x:Key="Groups.MatchCount">{0} 条匹配</sys:String>
+  <sys:String x:Key="Groups.Link">链接</sys:String>
+  <sys:String x:Key="Groups.Missing">找不到</sys:String>
+  <sys:String x:Key="Groups.Rename">重命名</sys:String>
+  <sys:String x:Key="Groups.RenameConfirm">确定</sys:String>
+  <sys:String x:Key="Groups.LinkFolder">关联文件夹...</sys:String>
+  <sys:String x:Key="Groups.ChangeFolder">换一个关联的文件夹...</sys:String>
+  <sys:String x:Key="Groups.UnlinkFolder">取消关联文件夹</sys:String>
+  <sys:String x:Key="Groups.Delete">删除分组</sys:String>
+  <sys:String x:Key="Groups.DeleteTitle">删除「{0}」？</sys:String>
+  <sys:String x:Key="Groups.DeleteBody">只删掉这个分组，视频文件、收藏和历史都不动。</sys:String>
+  <sys:String x:Key="Groups.DeleteConfirm">删除</sys:String>
+  <sys:String x:Key="Groups.PickFolderTitle">选择和分组关联的文件夹</sys:String>
+  <sys:String x:Key="Groups.OpenFolderTitle">打开文件夹</sys:String>
+  <!-- {0}=分组名 {1}=个数；跳过的说明接在后面 -->
+  <sys:String x:Key="Toast.GroupCreated">已建分组「{0}」，{1} 个视频</sys:String>
+  <sys:String x:Key="Toast.GroupExists">这个文件夹已经是分组「{0}」了</sys:String>
+  <sys:String x:Key="Toast.GroupAdded">已把 {0} 个加入「{1}」</sys:String>
+  <sys:String x:Key="Toast.GroupNothingAdded">「{0}」里已经有了</sys:String>
+  <sys:String x:Key="Toast.GroupSkipped">；跳过 {0} 个放不了的格式</sys:String>
+  <sys:String x:Key="Toast.GroupDeleted">已删除分组「{0}」</sys:String>
+  <sys:String x:Key="Status.GroupsFull">分组已经有 {0} 个了，先删掉一些再建。</sys:String>
+  <sys:String x:Key="Status.GroupNameTaken">已经有叫「{0}」的分组了。</sys:String>
+  <sys:String x:Key="Status.GroupNothingToPlay">这个分组里没有能放的本地视频。</sys:String>
+  <sys:String x:Key="Status.FolderUnreadable">打不开这个文件夹：{0}</sys:String>
+  <sys:String x:Key="Status.FolderHasNoVideos">这个文件夹里没有能放的视频</sys:String>
+
+  <!-- 视频下载 -->
+  <sys:String x:Key="Nav.DownloadVideo">下载视频</sys:String>
+  <!-- {0}=组件放在哪 -->
+  <sys:String x:Key="VideoDownload.NeedTools">下载视频要用到两个免费的程序：yt-dlp（约 23 MB，负责下载）和 ffmpeg（约 89 MB，负责把画面和声音合成一个文件）。会从它们在 GitHub 上的官方页面下载，装好后约占 230 MB，放在 {0}。</sys:String>
+  <sys:String x:Key="VideoDownload.Install">下载组件</sys:String>
+  <sys:String x:Key="VideoDownload.AskDeno">下载 YouTube 视频建议再装一个 deno（约 42 MB，装好后约 122 MB）。不装也能下，但有的视频可能少几种清晰度，以后可能会下不了。B 站用不到它。</sys:String>
+  <sys:String x:Key="VideoDownload.SkipDeno">不装，直接下</sys:String>
+  <sys:String x:Key="VideoDownload.Parsing">正在解析网页，一般要几秒到十几秒...</sys:String>
+  <sys:String x:Key="VideoDownload.Quality">清晰度</sys:String>
+  <sys:String x:Key="VideoDownload.Codec">编码</sys:String>
+  <sys:String x:Key="VideoDownload.CodecTooltip">H.264 到处都能放；HEVC 和 AV1 画质差不多但文件更小，要显卡支持</sys:String>
+  <sys:String x:Key="VideoDownload.Size">大小</sys:String>
+  <sys:String x:Key="VideoDownload.About">约 {0}</sys:String>
+  <sys:String x:Key="VideoDownload.SizeUnknown">网站没有给出</sys:String>
+  <sys:String x:Key="VideoDownload.AudioOnly">仅音频</sys:String>
+  <sys:String x:Key="VideoDownload.OriginalQuality">原画质</sys:String>
+  <sys:String x:Key="VideoDownload.UseLogin">用程序里登录的账号</sys:String>
+  <sys:String x:Key="VideoDownload.UseLoginTooltip">打开后能下账号有权看的清晰度，比如大会员的高码率和 4K。登录信息只临时交给 yt-dlp，下完就删，不写进日志。</sys:String>
+  <sys:String x:Key="VideoDownload.Target">下载到</sys:String>
+  <sys:String x:Key="VideoDownload.ToGroup">分组：{0}</sys:String>
+  <sys:String x:Key="VideoDownload.ToFolder">只存到文件夹</sys:String>
+  <sys:String x:Key="VideoDownload.GroupByTitle">按视频大标题分组</sys:String>
+  <sys:String x:Key="VideoDownload.GroupByTitleNote">分 P 视频放进以大标题命名的分组，没有就新建；其他视频只存到上面的文件夹。</sys:String>
+  <sys:String x:Key="VideoDownload.ManyVideos">{0} 个视频</sys:String>
+  <sys:String x:Key="VideoDownload.ManyNote">没有选中的清晰度时选低一档的，没有选中的编码时优先用 H.264。每个视频开始前要先解析几秒。</sys:String>
+  <!-- B 站分 P -->
+  <sys:String x:Key="VideoDownload.Parts">分 P</sys:String>
+  <sys:String x:Key="VideoDownload.PartCurrent">只下 P{0}</sys:String>
+  <sys:String x:Key="VideoDownload.PartAll">全部 {0} 个</sys:String>
+  <sys:String x:Key="VideoDownload.PartPick">挑选</sys:String>
+  <sys:String x:Key="VideoDownload.PartsSelected">已选 {0} 个，按住 Shift 可以选一段</sys:String>
+  <sys:String x:Key="VideoDownload.SelectAll">全选</sys:String>
+  <sys:String x:Key="VideoDownload.SelectNone">清空</sys:String>
+  <sys:String x:Key="VideoDownload.PartExists">已有</sys:String>
+  <sys:String x:Key="VideoDownload.PartsSkipped">文件夹里已有的 {0} 个会跳过。</sys:String>
+  <sys:String x:Key="VideoDownload.PartsEstimate">约 {0}（按这一 P 估算）</sys:String>
+  <sys:String x:Key="VideoDownload.ChangeFolder">换个位置...</sys:String>
+  <sys:String x:Key="VideoDownload.PickFolderTitle">选择视频存放的文件夹</sys:String>
+  <sys:String x:Key="VideoDownload.Start">开始下载</sys:String>
+  <sys:String x:Key="VideoDownload.NoVideo">这个网页里没有找到能下载的视频。</sys:String>
+  <sys:String x:Key="VideoDownload.StartFailed">启动 yt-dlp 失败：{0}</sys:String>
+  <sys:String x:Key="VideoDownload.InstallFailed">组件下载失败：{0}。可以再试一次，或者在设置的「下载组件」里改用电脑上已有的。</sys:String>
+  <sys:String x:Key="VideoDownload.ExitCode">yt-dlp 没有成功（退出码 {0}），原因见日志。</sys:String>
+  <sys:String x:Key="Settings.VideoTools">下载组件</sys:String>
+  <sys:String x:Key="VideoTools.Tooltip">下载视频用的 yt-dlp 和 ffmpeg</sys:String>
+  <sys:String x:Key="VideoTools.NotInstalled">还没装，第一次下载视频时会问</sys:String>
+  <sys:String x:Key="VideoTools.Installed">yt-dlp {0}，自动更新</sys:String>
+  <sys:String x:Key="VideoTools.External">yt-dlp {0}，用的是你指定的文件夹，不自动更新</sys:String>
+  <sys:String x:Key="VideoTools.Install">安装</sys:String>
+  <sys:String x:Key="VideoTools.CheckUpdate">检查更新</sys:String>
+  <!-- {0}=程序名 {1}=已下 {2}=总共 -->
+  <sys:String x:Key="VideoTools.Downloading">正在下载 {0} {1} / {2}</sys:String>
+  <sys:String x:Key="VideoTools.Checking">正在检查 {0}...</sys:String>
+  <sys:String x:Key="VideoTools.UseFolder">用电脑上已有的...</sys:String>
+  <sys:String x:Key="VideoTools.PickFolderTitle">选择放着 yt-dlp.exe 和 ffmpeg.exe 的文件夹</sys:String>
+  <sys:String x:Key="VideoTools.UseOwn">用回程序自己下载的</sys:String>
+  <sys:String x:Key="VideoTools.UpdateFfmpeg">更新 ffmpeg</sys:String>
+  <sys:String x:Key="VideoTools.ShowLog">查看更新日志</sys:String>
+  <sys:String x:Key="VideoTools.EmptyLog">这次打开程序后还没有下载或更新过组件。</sys:String>
+  <sys:String x:Key="Toast.VideoToolsExternal">已改用这个文件夹里的 yt-dlp 和 ffmpeg</sys:String>
+  <sys:String x:Key="Toast.VideoToolsOwn">已用回程序自己下载的 yt-dlp 和 ffmpeg</sys:String>
+  <sys:String x:Key="Toast.YtDlpUpToDate">yt-dlp 已经是最新的</sys:String>
+  <sys:String x:Key="Toast.YtDlpUpdated">yt-dlp 已更新到 {0}</sys:String>
+  <sys:String x:Key="Toast.FfmpegUpdated">ffmpeg 已更新</sys:String>
+  <sys:String x:Key="Status.VideoNeedsWebPage">先打开一个视频网页，再点下载视频。</sys:String>
+  <sys:String x:Key="Status.AllPartsExist">这些分 P 文件夹里都已经有了。</sys:String>
+  <sys:String x:Key="Status.NoPartsSelected">先选要下载的分 P。</sys:String>
+  <sys:String x:Key="Status.VideoToolsNotFound">这个文件夹里没有 yt-dlp.exe 或 ffmpeg.exe。</sys:String>
+  <sys:String x:Key="Status.VideoFolderFailed">建不了这个文件夹，换个位置再试：{0}</sys:String>
 
   <!-- 相对时间（{0}=HH:mm） -->
   <sys:String x:Key="Time.Today">今天 {0}</sys:String>
@@ -173,14 +307,14 @@
 
   <!-- Hotkey / settings toasts -->
   <sys:String x:Key="Toast.RestoredDefaults">已恢复默认设置</sys:String>
-  <sys:String x:Key="Toast.ConfigExported">已导出：设置、收藏 {0} 条、浏览记录 {1} 条</sys:String>
-  <sys:String x:Key="Toast.ConfigImported">已导入：设置、收藏 {0} 条、浏览记录 {1} 条（导入前的配置已备份）</sys:String>
+  <sys:String x:Key="Toast.ConfigExported">已导出：设置、收藏 {0} 条、浏览记录 {1} 条、分组 {2} 个</sys:String>
+  <sys:String x:Key="Toast.ConfigImported">已导入：设置、收藏 {0} 条、浏览记录 {1} 条、分组 {2} 个（导入前的配置已备份）</sys:String>
   <sys:String x:Key="Config.ExportDialogTitle">导出配置</sys:String>
   <sys:String x:Key="Config.ImportDialogTitle">导入配置</sys:String>
   <sys:String x:Key="Config.FileFilter">Genshin Browser 配置 (*.json)|*.json</sys:String>
   <sys:String x:Key="Dialog.Cancel">取消</sys:String>
   <sys:String x:Key="ImportLists.Title">合并还是替换？</sys:String>
-  <sys:String x:Key="ImportLists.Body">你现有的部分收藏或浏览记录不在这个文件里。合并会保留它们，替换只保留文件里的。</sys:String>
+  <sys:String x:Key="ImportLists.Body">你现有的部分收藏、浏览记录或分组不在这个文件里。合并会保留它们，替换只保留文件里的。</sys:String>
   <sys:String x:Key="ImportLists.Merge">合并</sys:String>
   <sys:String x:Key="ImportLists.Replace">替换</sys:String>
   <sys:String x:Key="ImportWindows.Title">恢复窗口大小和位置？</sys:String>
@@ -194,10 +328,10 @@
   <sys:String x:Key="DataDir.Close">关闭</sys:String>
   <sys:String x:Key="DataDir.PickTitle">选择数据目录</sys:String>
   <sys:String x:Key="DataDir.SwitchTitle">这里已有 Genshin Browser 的数据</sys:String>
-  <sys:String x:Key="DataDir.SwitchBody">切换后会使用这里的设置、收藏、浏览记录和登录状态。</sys:String>
+  <sys:String x:Key="DataDir.SwitchBody">切换后会使用这里的设置、收藏、浏览记录、分组和登录状态。</sys:String>
   <sys:String x:Key="DataDir.Switch">切换</sys:String>
   <sys:String x:Key="DataDir.MoveTitle">要把现在的数据搬过去吗？</sys:String>
-  <sys:String x:Key="DataDir.MoveBody">会复制设置、收藏、浏览记录和登录状态，原来的数据保留在原处。</sys:String>
+  <sys:String x:Key="DataDir.MoveBody">会复制设置、收藏、浏览记录、分组和登录状态，原来的数据保留在原处。</sys:String>
   <sys:String x:Key="DataDir.Move">搬过去</sys:String>
   <sys:String x:Key="DataDir.StartFresh">从空白开始</sys:String>
   <sys:String x:Key="DataDir.RestartTitle">重启后生效</sys:String>
@@ -299,7 +433,7 @@
   <sys:String x:Key="Status.ConfigNotRecognized">这不是 Genshin Browser 的配置文件。</sys:String>
   <sys:String x:Key="Status.ConfigNewerVersion">这个配置文件来自更新版本的 Genshin Browser，请先升级程序。</sys:String>
   <sys:String x:Key="Status.ConfigCorrupted">配置文件已损坏，无法读取。</sys:String>
-  <sys:String x:Key="Status.ConfigTooLarge">文件超过 24 MB，不是正常的配置文件。</sys:String>
+  <sys:String x:Key="Status.ConfigTooLarge">文件太大，不是正常的配置文件。</sys:String>
   <sys:String x:Key="Status.DataDirSame">已经是当前的数据目录。</sys:String>
   <sys:String x:Key="Status.DataDirNested">新位置不能在当前数据目录里面，也不能包含它。</sys:String>
   <sys:String x:Key="Status.DataDirNotWritable">无法写入这个文件夹，请换一个位置。</sys:String>
@@ -310,7 +444,7 @@
   <sys:String x:Key="Status.DataFilePreserved">{0} 读不出来，原文件已改名为 {1} 留在数据目录里，这次从空白开始。</sys:String>
   <sys:String x:Key="Status.DataFileBlocked">{0} 读不出来（可能被其它程序占用），本次运行不会写入它，以免覆盖原有数据；重启程序再试。</sys:String>
   <sys:String x:Key="ExternalApp.Title">打开外部程序？</sys:String>
-  <sys:String x:Key="ExternalApp.Body">{0} 想打开外部程序：&#x0a;{1}&#x0a;&#x0a;只在你信任这个网站时打开。</sys:String>
+  <sys:String x:Key="ExternalApp.Body" xml:space="preserve">{0} 想打开外部程序：&#x0a;{1}&#x0a;&#x0a;只在你信任这个网站时打开。</sys:String>
   <sys:String x:Key="ExternalApp.UnknownOrigin">网页</sys:String>
   <sys:String x:Key="Status.ExternalAppFailed">无法打开外部程序：{0}</sys:String>
   <sys:String x:Key="Status.RestartFailed">重启失败: {0}</sys:String>
@@ -323,7 +457,12 @@
   <sys:String x:Key="Status.FavoriteRemoveFailed">取消收藏失败: {0}</sys:String>
   <sys:String x:Key="Status.HistoryRemoved">已从历史记录中移除。</sys:String>
   <sys:String x:Key="Status.HistoryRemoveFailed">移除失败: {0}</sys:String>
-  <sys:String x:Key="Status.OnlyHttp">只支持打开 http/https 页面。</sys:String>
+  <sys:String x:Key="Status.OnlyHttp">只支持 http/https 网页和本地视频。</sys:String>
+  <sys:String x:Key="Status.LocalVideoUnsupported">这个文件放不了，支持的视频格式：{0}</sys:String>
+  <sys:String x:Key="Status.LocalVideoMissing">找不到文件，可能被移动或删除了：{0}</sys:String>
+  <sys:String x:Key="LocalVideo.CannotPlay">这个视频放不了：编码不支持，或文件已经不在了。</sys:String>
+  <sys:String x:Key="LocalVideo.OpenDialogTitle">打开本地视频</sys:String>
+  <sys:String x:Key="LocalVideo.FileFilter">视频文件</sys:String>
   <sys:String x:Key="Status.Opening">正在打开: {0}</sys:String>
   <sys:String x:Key="Status.OpenFailed">打开失败: {0}</sys:String>
   <sys:String x:Key="Status.DownloadCanceled">已取消下载: {0}</sys:String>
@@ -340,12 +479,12 @@
   <sys:String x:Key="Status.StartupFailed">启动失败：\n{0}: {1}</sys:String>
   <sys:String x:Key="Status.WebView2InstallFailed">WebView2 Runtime 自动安装失败，请手动安装。</sys:String>
   <sys:String x:Key="Status.WebView2ManualHint">请手动下载安装：https://developer.microsoft.com/microsoft-edge/webview2/</sys:String>
-  <sys:String x:Key="Status.WebView2MissingInstaller">未检测到 WebView2 Runtime（浏览器核心组件），且未找到自动安装程序。&#x0a;&#x0a;{0}</sys:String>
+  <sys:String x:Key="Status.WebView2MissingInstaller" xml:space="preserve">未检测到 WebView2 Runtime（浏览器核心组件），且未找到自动安装程序。&#x0a;&#x0a;{0}</sys:String>
   <sys:String x:Key="Status.WebView2InstallerStartFailed">无法启动 WebView2 安装程序。</sys:String>
   <sys:String x:Key="Status.WebView2CoreUnavailable">WebView2 浏览器核心创建失败。</sys:String>
   <sys:String x:Key="Status.ClearingBrowsingData">正在清理浏览数据...</sys:String>
   <sys:String x:Key="Status.BrowsingDataCleared">已清理浏览数据。</sys:String>
   <sys:String x:Key="Status.ClearBrowsingDataFailed">清理失败：{0}</sys:String>
-  <sys:String x:Key="Status.UnhandledException">发生未处理异常：&#x0a;{0}: {1}&#x0a;&#x0a;详情已写入日志。</sys:String>
+  <sys:String x:Key="Status.UnhandledException" xml:space="preserve">发生未处理异常：&#x0a;{0}: {1}&#x0a;&#x0a;详情已写入日志。</sys:String>
   <sys:String x:Key="Status.ErrorTitle">Genshin Browser 错误</sys:String>
 </ResourceDictionary>

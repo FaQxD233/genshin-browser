@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- 本地视频的播放页，由程序自己应答（见 MainWindow.LocalVideo.cs）。参数：path 文件路径，t 从第几秒开始，k 缓存标识 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; media-src https://{{FILES_HOST}}; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>-</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; }
+video { display: block; width: 100vw; height: 100vh; object-fit: contain; background: #000; outline: 0; }
+p { position: fixed; inset: 0; display: grid; place-content: center; margin: 0; padding: 24px; text-align: center; background: #1e1b26; color: #bdb6cc; font: 14px/1.8 "Segoe UI", "Microsoft YaHei UI", sans-serif; overflow-wrap: anywhere; }
+p[hidden] { display: none; }
+</style>
+</head>
+<body>
+<video controls controlslist="nodownload"></video>
+<p hidden></p>
+<script>
+const query = new URLSearchParams(location.search);
+const path = query.get('path') || '';
+const name = path.split(/[\\/]/).pop();
+const start = Number(query.get('t')) || 0;
+const video = document.querySelector('video');
+document.title = name;
+video.addEventListener('loadedmetadata', () => {
+  if (start > 0 && start < video.duration) video.currentTime = start;
+}, { once: true });
+video.addEventListener('error', () => {
+  const note = document.querySelector('p');
+  note.append('{{ERROR}}', document.createElement('br'), path);
+  note.hidden = false;
+});
+// 放完告诉程序：从分组里打开的接着放下一个
+video.addEventListener('ended', () => window.chrome.webview.postMessage('gb-local-video-ended'));
+video.src = 'https://{{FILES_HOST}}/' + encodeURIComponent(name) + '?k=' + encodeURIComponent(query.get('k') || '');
+</script>
+</body>
+</html>

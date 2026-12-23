@@ -36,6 +36,7 @@ public sealed class ConfigBackupServiceTests
             LastUrl = "https://www.bilibili.com/video/BV1keqing01",
             WindowMode = WindowMode.Fixed,
             HasSeenFloatingModeHint = true,
+            PlayingGroupId = "x",
         };
         var favorites = new[]
         {
@@ -47,7 +48,19 @@ public sealed class ConfigBackupServiceTests
             new HistoryEntry { Url = "https://www.bilibili.com/video/BV1keqing01", Title = "【原神】刻晴 培养攻略", VisitedAt = T0 },
         };
 
-        await ConfigBackupService.WriteAsync(path, ConfigBackupService.Create(settings, favorites, history, T0));
+        var groups = new[]
+        {
+            new VideoGroup
+            {
+                Id = Guid.NewGuid().ToString("N"),
+                Name = "宝箱合集",
+                Folder = @"E:\攻略\宝箱合集",
+                Descending = true,
+                Entries = [new GroupEntry { Url = LocalVideo.ToEntryUrl(@"E:\攻略\宝箱合集\1.mp4"), Title = "1.mp4", AddedAt = T0 }],
+            },
+        };
+
+        await ConfigBackupService.WriteAsync(path, ConfigBackupService.Create(settings, favorites, history, groups, T0));
         var bundle = await ConfigBackupService.ReadAsync(path);
 
         var imported = Assert.IsType<AppSettings>(bundle.Settings);
@@ -67,9 +80,13 @@ public sealed class ConfigBackupServiceTests
         Assert.Equal(WindowMode.Free, imported.WindowMode);
         Assert.False(imported.TouchMode);
         Assert.False(imported.HasSeenFloatingModeHint);
+        Assert.Empty(imported.PlayingGroupId);
 
         Assert.Equal(favorites.Select(e => (e.Url, e.Title, e.SavedAt)), bundle.Favorites!.Select(e => (e.Url, e.Title, e.SavedAt)));
         Assert.Equal(history.Select(e => (e.Url, e.Title, e.VisitedAt)), bundle.History!.Select(e => (e.Url, e.Title, e.VisitedAt)));
+        var group = Assert.Single(bundle.Groups!);
+        Assert.Equal((groups[0].Id, "宝箱合集", @"E:\攻略\宝箱合集", true), (group.Id, group.Name, group.Folder, group.Descending));
+        Assert.Equal(("1.mp4", T0), (Assert.Single(group.Entries).Title, group.Entries[0].AddedAt));
         // 中文标题不转义，记事本里能直接看
         Assert.Contains("刻晴", File.ReadAllText(path));
     }

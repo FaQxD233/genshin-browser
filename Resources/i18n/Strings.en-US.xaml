@@ -23,15 +23,17 @@
   <sys:String x:Key="Mode.FirstFloatingHintTouch">Floating on (touch mode): taps on the video go to the window below. Use the title bar buttons to control the video, or the mode button (or {0}) to return to Browsing.</sys:String>
 
   <!-- Top toolbar; {0}=current playback hotkey -->
+  <!-- 控制台侧栏各页 -->
+  <sys:String x:Key="Page.Favorites">Favorites</sys:String>
+  <sys:String x:Key="Page.History">History</sys:String>
+  <sys:String x:Key="Page.Groups">Groups</sys:String>
+  <sys:String x:Key="Page.Downloads">Downloads</sys:String>
+  <sys:String x:Key="Page.Keys">Keys</sys:String>
+  <sys:String x:Key="Page.Settings">Settings</sys:String>
   <sys:String x:Key="Toolbar.PlaybackTooltip">Play / pause video ({0})</sys:String>
   <sys:String x:Key="Toolbar.PlaybackName">Play or pause</sys:String>
-  <sys:String x:Key="Toolbar.SettingsTooltip">Settings</sys:String>
-  <sys:String x:Key="Toolbar.SettingsName">Settings</sys:String>
-  <sys:String x:Key="Toolbar.DownloadsTooltip">Downloads</sys:String>
-  <sys:String x:Key="Toolbar.DownloadsName">Downloads</sys:String>
 
   <!-- Settings panel -->
-  <sys:String x:Key="Settings.Title">Settings</sys:String>
   <sys:String x:Key="Settings.Opacity">Opacity</sys:String>
   <sys:String x:Key="Settings.OpacityOutTooltip">Decrease opacity</sys:String>
   <sys:String x:Key="Settings.OpacityInTooltip">Increase opacity</sys:String>
@@ -49,9 +51,6 @@
   <sys:String x:Key="Settings.SeekBackward">Rewind 5s</sys:String>
   <sys:String x:Key="Settings.SeekForward">Forward 5s</sys:String>
   <sys:String x:Key="Settings.HotkeyScope">Hotkey scope</sys:String>
-  <sys:String x:Key="Keys.Title">Key bindings</sys:String>
-  <sys:String x:Key="Toolbar.KeysTooltip">Key bindings (shortcuts &amp; scope)</sys:String>
-  <sys:String x:Key="Toolbar.KeysName">Key bindings</sys:String>
   <sys:String x:Key="Toolbar.TouchModeName">Touch mode</sys:String>
   <sys:String x:Key="Toolbar.TouchModeTooltip">Touch mode: the Floating window lets clicks through and keeps its title bar visible with Back, Play / Pause and Forward buttons (the whole title bar can be tapped). Click-through, Controls and Hide title bar in Settings stay as they are and apply again when you turn touch mode off.</sys:String>
   <sys:String x:Key="Settings.HotkeyScopeTooltip">Where global hotkeys (K, F8, F7, ;, ', …) respond</sys:String>
@@ -76,17 +75,15 @@
   <sys:String x:Key="Settings.LanguageEn">English</sys:String>
   <sys:String x:Key="Settings.ConfigExport">Export config</sys:String>
   <sys:String x:Key="Settings.ConfigImport">Import config</sys:String>
-  <sys:String x:Key="Settings.ConfigExportTooltip">Windows, settings, hotkeys, favorites, history and the current page (sign-ins not included)</sys:String>
+  <sys:String x:Key="Settings.ConfigExportTooltip">Windows, settings, hotkeys, favorites, history, groups and the current page (sign-ins not included)</sys:String>
   <sys:String x:Key="Settings.ConfigImportTooltip">Takes effect right away; the current config is backed up first</sys:String>
   <sys:String x:Key="Settings.ManageConfig">Config</sys:String>
   <sys:String x:Key="Settings.ManageConfigTooltip">Import or export config, change the data folder, restore defaults</sys:String>
   <sys:String x:Key="Settings.DataDirectory">Data folder</sys:String>
-  <sys:String x:Key="Settings.DataDirectoryTooltip">Where settings, favorites, history and sign-ins are stored</sys:String>
+  <sys:String x:Key="Settings.DataDirectoryTooltip">Where settings, favorites, history, groups and sign-ins are stored</sys:String>
   <sys:String x:Key="Settings.WindowSize">Window size</sys:String>
   <sys:String x:Key="Settings.Width">W</sys:String>
   <sys:String x:Key="Settings.Height">H</sys:String>
-  <sys:String x:Key="Settings.ApplySize">Apply</sys:String>
-  <sys:String x:Key="Settings.ApplySizeTooltip">Apply width/height to the browser window</sys:String>
   <sys:String x:Key="Settings.MoveTopRight">TR</sys:String>
   <sys:String x:Key="Settings.MoveTopRightTooltip">Snap to top-right (no gap)</sys:String>
   <sys:String x:Key="Settings.PercentUnit">%</sys:String>
@@ -104,9 +101,6 @@
   <sys:String x:Key="Settings.MoveBottomRightTooltip">Snap to bottom-right (no gap)</sys:String>
   <!-- Floating click-through; {0}=current mode hotkey -->
   <sys:String x:Key="Settings.ClickThrough">Click-through</sys:String>
-  <!-- Generic switch state text (right of ToggleSwitch) -->
-  <sys:String x:Key="Toggle.Off">Off</sys:String>
-  <sys:String x:Key="Toggle.On">On</sys:String>
   <sys:String x:Key="Settings.ClickThroughTooltip">In Floating mode, clicks go straight to the window below (e.g. the game). While on, the overlay can't be clicked or dragged (except its title bar while Controls is on and the title bar stays visible); press {0} to return to Browsing and adjust.</sys:String>
   <!-- Shown on Click-through, Controls and Hide title bar while they're greyed out in touch mode -->
   <sys:String x:Key="Settings.TouchModeOverrides">Not in effect in touch mode: the Floating window always lets clicks through and keeps its title bar with control buttons. Turn off touch mode (top right) to use these settings.</sys:String>
@@ -121,14 +115,31 @@
   <sys:String x:Key="Toast.InvalidZoom">Enter zoom 25–500%</sys:String>
 
   <!-- Downloads -->
-  <sys:String x:Key="Downloads.Title">Downloads</sys:String>
   <sys:String x:Key="Downloads.ClearFinished">Clear finished</sys:String>
   <sys:String x:Key="Downloads.ClearFinishedTooltip">Clear completed / canceled / interrupted items</sys:String>
-  <sys:String x:Key="Downloads.Empty">No downloads&#x0a;Files you download will show up here</sys:String>
-  <sys:String x:Key="Downloads.OpenFile">Open file</sys:String>
+  <sys:String x:Key="Downloads.CancelAll">Cancel all</sys:String>
+  <sys:String x:Key="Downloads.CancelAllTitle">Cancel {0} downloads?</sys:String>
+  <sys:String x:Key="Downloads.CancelAllBody">Unfinished parts will be deleted.</sys:String>
+  <sys:String x:Key="Downloads.KeepDownloading">Keep downloading</sys:String>
+  <sys:String x:Key="Downloads.Empty" xml:space="preserve">No downloads&#x0a;Files and videos you download will show up here</sys:String>
+  <sys:String x:Key="Downloads.Open">Open</sys:String>
+  <sys:String x:Key="Downloads.Play">Play</sys:String>
+  <sys:String x:Key="Downloads.ShowLog">Log</sys:String>
+  <sys:String x:Key="Downloads.HideLog">Hide log</sys:String>
+  <sys:String x:Key="Downloads.CopyLog">Copy log</sys:String>
+  <!-- {0}=状态 {1}=大小或清晰度 -->
+  <sys:String x:Key="Downloads.StatusWithSize">{0}, {1}</sys:String>
+  <!-- {0}=速度 {1}=剩余时间 -->
+  <sys:String x:Key="Downloads.SecondsLeft">{0}, {1} s left</sys:String>
+  <sys:String x:Key="Downloads.MinutesLeft">{0}, {1} min left</sys:String>
+  <sys:String x:Key="Downloads.Stage.Queued">Waiting</sys:String>
+  <sys:String x:Key="Downloads.Stage.Parsing">Reading page</sys:String>
+  <sys:String x:Key="Downloads.Stage.Preparing">Preparing</sys:String>
+  <sys:String x:Key="Downloads.Stage.Video">Downloading video</sys:String>
+  <sys:String x:Key="Downloads.Stage.Audio">Downloading audio</sys:String>
+  <sys:String x:Key="Downloads.Stage.Merging">Merging</sys:String>
   <sys:String x:Key="Downloads.OpenFolder">Open containing folder</sys:String>
-  <sys:String x:Key="Downloads.Cancel">Cancel download</sys:String>
-  <sys:String x:Key="Downloads.Retry">Retry download</sys:String>
+  <sys:String x:Key="Downloads.Retry">Retry</sys:String>
   <sys:String x:Key="Downloads.State.InProgress">Downloading</sys:String>
   <sys:String x:Key="Downloads.State.Completed">Completed</sys:String>
   <sys:String x:Key="Downloads.State.Canceled">Canceled</sys:String>
@@ -138,25 +149,148 @@
   <!-- Address bar / navigation -->
   <sys:String x:Key="Nav.Back">Back</sys:String>
   <sys:String x:Key="Nav.Forward">Forward</sys:String>
-  <sys:String x:Key="Nav.Open">Open</sys:String>
   <sys:String x:Key="Nav.Reload">Reload</sys:String>
-  <sys:String x:Key="Nav.AddressPlaceholder">Enter URL or search...</sys:String>
-  <sys:String x:Key="Nav.AddressTooltip">Enter URL or search...</sys:String>
+  <sys:String x:Key="Nav.OpenVideo">Open video</sys:String>
+  <sys:String x:Key="Nav.OpenFolder">Open folder</sys:String>
+  <sys:String x:Key="Nav.CopyAddress">Copy address</sys:String>
+  <sys:String x:Key="Toast.AddressCopied">Address copied</sys:String>
+  <sys:String x:Key="Nav.AddressPlaceholder">Enter a URL or video path, or search</sys:String>
 
   <!-- Favorites / history -->
   <sys:String x:Key="Fav.Add">Add to favorites</sys:String>
   <sys:String x:Key="Fav.Added">Favorited</sys:String>
-  <sys:String x:Key="Fav.Tab">Favorites</sys:String>
-  <sys:String x:Key="History.Tab">History</sys:String>
-  <sys:String x:Key="Search.Placeholder">Search...</sys:String>
-  <sys:String x:Key="Search.Tooltip">Search current list</sys:String>
-  <sys:String x:Key="Empty.Favorites">No favorites yet&#x0a;Open a video and tap ☆ to save it</sys:String>
-  <sys:String x:Key="Empty.History">No history yet&#x0a;Pages you visit will appear here</sys:String>
-  <sys:String x:Key="Empty.NoMatch">No matches&#x0a;Try a different keyword</sys:String>
+  <!-- 地址栏筛选列表：{0}=条数 {1}=关键词；回车提示 {0}=关键词 -->
+  <sys:String x:Key="Search.MatchCount">{0} matching “{1}”</sys:String>
+  <sys:String x:Key="Search.EnterHint">Press Enter to search Bilibili for “{0}”</sys:String>
+  <sys:String x:Key="Empty.Favorites" xml:space="preserve">No favorites yet&#x0a;Open a video and tap ☆ to save it</sys:String>
+  <sys:String x:Key="Empty.History" xml:space="preserve">No history yet&#x0a;Pages you visit will appear here</sys:String>
+  <sys:String x:Key="Empty.NoMatch" xml:space="preserve">No matches&#x0a;Try a different keyword</sys:String>
   <sys:String x:Key="Context.Open">Open</sys:String>
   <sys:String x:Key="Context.CopyLink">Copy link</sys:String>
+  <sys:String x:Key="Context.CopyPath">Copy path</sys:String>
   <sys:String x:Key="Context.RemoveFavorite">Remove favorite</sys:String>
   <sys:String x:Key="Context.RemoveHistory">Remove from history</sys:String>
+  <sys:String x:Key="Context.AddToGroup">Add to group</sys:String>
+  <sys:String x:Key="Context.RemoveFromGroup">Remove from group</sys:String>
+  <!-- 选了好几条时：{0}=菜单文字 {1}=条数 -->
+  <sys:String x:Key="Context.WithCount">{0} ({1})</sys:String>
+  <sys:String x:Key="Remove.ManyTitle">Remove the {0} selected items?</sys:String>
+  <sys:String x:Key="Remove.ManyBody">They are only removed from this list. Video files are not deleted.</sys:String>
+  <sys:String x:Key="Remove.Confirm">Remove</sys:String>
+
+  <!-- 分组 -->
+  <sys:String x:Key="Empty.Groups" xml:space="preserve">No groups yet&#x0a;Open a folder, or create a group and add to it</sys:String>
+  <sys:String x:Key="Empty.Group" xml:space="preserve">Nothing in this group yet&#x0a;Right-click an item in Favorites or History, or click the address bar to add</sys:String>
+  <sys:String x:Key="Groups.DefaultName">Group</sys:String>
+  <sys:String x:Key="Groups.New">New group</sys:String>
+  <sys:String x:Key="Groups.NewMenu">New group...</sys:String>
+  <sys:String x:Key="Groups.Create">Create</sys:String>
+  <sys:String x:Key="Groups.Back">Back to groups</sys:String>
+  <sys:String x:Key="Groups.More">More</sys:String>
+  <sys:String x:Key="Groups.Play">Play all</sys:String>
+  <sys:String x:Key="Groups.PlayTooltip">Play the local videos one after another from the start; links and missing files are skipped</sys:String>
+  <sys:String x:Key="Groups.Ascending">Forward</sys:String>
+  <sys:String x:Key="Groups.Descending">Reverse</sys:String>
+  <sys:String x:Key="Groups.OrderTooltip">Whether the next or the previous video plays when one ends</sys:String>
+  <sys:String x:Key="Groups.OpenFolder">Open this folder</sys:String>
+  <sys:String x:Key="Groups.FolderMissing">{0} (folder not found)</sys:String>
+  <sys:String x:Key="Groups.Count">{0} items</sys:String>
+  <sys:String x:Key="Groups.MatchCount">{0} matches</sys:String>
+  <sys:String x:Key="Groups.Link">Link</sys:String>
+  <sys:String x:Key="Groups.Missing">Missing</sys:String>
+  <sys:String x:Key="Groups.Rename">Rename</sys:String>
+  <sys:String x:Key="Groups.RenameConfirm">OK</sys:String>
+  <sys:String x:Key="Groups.LinkFolder">Link a folder...</sys:String>
+  <sys:String x:Key="Groups.ChangeFolder">Link a different folder...</sys:String>
+  <sys:String x:Key="Groups.UnlinkFolder">Unlink folder</sys:String>
+  <sys:String x:Key="Groups.Delete">Delete group</sys:String>
+  <sys:String x:Key="Groups.DeleteTitle">Delete "{0}"?</sys:String>
+  <sys:String x:Key="Groups.DeleteBody">Only the group is deleted. Video files, favorites and history stay as they are.</sys:String>
+  <sys:String x:Key="Groups.DeleteConfirm">Delete</sys:String>
+  <sys:String x:Key="Groups.PickFolderTitle">Choose the folder to link to this group</sys:String>
+  <sys:String x:Key="Groups.OpenFolderTitle">Open folder</sys:String>
+  <!-- {0}=分组名 {1}=个数；跳过的说明接在后面 -->
+  <sys:String x:Key="Toast.GroupCreated">Created group "{0}" with {1} videos</sys:String>
+  <sys:String x:Key="Toast.GroupExists">This folder is already the group "{0}"</sys:String>
+  <sys:String x:Key="Toast.GroupAdded">Added {0} to "{1}"</sys:String>
+  <sys:String x:Key="Toast.GroupNothingAdded">Already in "{0}"</sys:String>
+  <sys:String x:Key="Toast.GroupSkipped">; skipped {0} in unsupported formats</sys:String>
+  <sys:String x:Key="Toast.GroupDeleted">Deleted group "{0}"</sys:String>
+  <sys:String x:Key="Status.GroupsFull">There are already {0} groups. Delete some first.</sys:String>
+  <sys:String x:Key="Status.GroupNameTaken">There is already a group named "{0}".</sys:String>
+  <sys:String x:Key="Status.GroupNothingToPlay">This group has no local videos that can be played.</sys:String>
+  <sys:String x:Key="Status.FolderUnreadable">Can't open this folder: {0}</sys:String>
+  <sys:String x:Key="Status.FolderHasNoVideos">There are no playable videos in this folder</sys:String>
+
+  <!-- 视频下载 -->
+  <sys:String x:Key="Nav.DownloadVideo">Download</sys:String>
+  <!-- {0}=组件放在哪 -->
+  <sys:String x:Key="VideoDownload.NeedTools">Downloading videos needs two free programs: yt-dlp (about 23 MB, does the downloading) and ffmpeg (about 89 MB, joins picture and sound into one file). They are downloaded from their official GitHub pages and take about 230 MB in {0}.</sys:String>
+  <sys:String x:Key="VideoDownload.Install">Get components</sys:String>
+  <sys:String x:Key="VideoDownload.AskDeno">For YouTube it's better to also install deno (about 42 MB to download, 122 MB installed). Downloads work without it, but some videos may offer fewer resolutions and it may stop working later. Bilibili doesn't need it.</sys:String>
+  <sys:String x:Key="VideoDownload.SkipDeno">Continue without it</sys:String>
+  <sys:String x:Key="VideoDownload.Parsing">Reading the page, usually a few to a dozen seconds...</sys:String>
+  <sys:String x:Key="VideoDownload.Quality">Quality</sys:String>
+  <sys:String x:Key="VideoDownload.Codec">Codec</sys:String>
+  <sys:String x:Key="VideoDownload.CodecTooltip">H.264 plays everywhere; HEVC and AV1 look about the same in smaller files but need graphics card support</sys:String>
+  <sys:String x:Key="VideoDownload.Size">Size</sys:String>
+  <sys:String x:Key="VideoDownload.About">About {0}</sys:String>
+  <sys:String x:Key="VideoDownload.SizeUnknown">Not given by the site</sys:String>
+  <sys:String x:Key="VideoDownload.AudioOnly">Audio only</sys:String>
+  <sys:String x:Key="VideoDownload.OriginalQuality">Original</sys:String>
+  <sys:String x:Key="VideoDownload.UseLogin">Use the account signed in here</sys:String>
+  <sys:String x:Key="VideoDownload.UseLoginTooltip">Lets you download what your account can watch, such as members-only resolutions. The sign-in is handed to yt-dlp temporarily, deleted afterwards and never written to the log.</sys:String>
+  <sys:String x:Key="VideoDownload.Target">Save to</sys:String>
+  <sys:String x:Key="VideoDownload.ToGroup">Group: {0}</sys:String>
+  <sys:String x:Key="VideoDownload.ToFolder">Folder only</sys:String>
+  <sys:String x:Key="VideoDownload.GroupByTitle">Group by main title</sys:String>
+  <sys:String x:Key="VideoDownload.GroupByTitleNote" xml:space="preserve"> Multi-part videos go into a group named after the main title, created if needed; other videos are only saved to the folder above.</sys:String>
+  <sys:String x:Key="VideoDownload.ManyVideos">{0} videos</sys:String>
+  <sys:String x:Key="VideoDownload.ManyNote">If a video lacks the chosen quality, the next lower one is used; without the chosen codec, H.264 is preferred. Each video takes a few seconds to read before it starts.</sys:String>
+  <!-- B 站分 P -->
+  <sys:String x:Key="VideoDownload.Parts">Parts</sys:String>
+  <sys:String x:Key="VideoDownload.PartCurrent">Only P{0}</sys:String>
+  <sys:String x:Key="VideoDownload.PartAll">All {0}</sys:String>
+  <sys:String x:Key="VideoDownload.PartPick">Choose</sys:String>
+  <sys:String x:Key="VideoDownload.PartsSelected">{0} selected; hold Shift to select a range</sys:String>
+  <sys:String x:Key="VideoDownload.SelectAll">Select all</sys:String>
+  <sys:String x:Key="VideoDownload.SelectNone">Clear</sys:String>
+  <sys:String x:Key="VideoDownload.PartExists">Have it</sys:String>
+  <sys:String x:Key="VideoDownload.PartsSkipped" xml:space="preserve"> {0} already in the folder will be skipped.</sys:String>
+  <sys:String x:Key="VideoDownload.PartsEstimate">About {0} (estimated from this part)</sys:String>
+  <sys:String x:Key="VideoDownload.ChangeFolder">Change location...</sys:String>
+  <sys:String x:Key="VideoDownload.PickFolderTitle">Choose where to save the video</sys:String>
+  <sys:String x:Key="VideoDownload.Start">Download</sys:String>
+  <sys:String x:Key="VideoDownload.NoVideo">No downloadable video was found on this page.</sys:String>
+  <sys:String x:Key="VideoDownload.StartFailed">Couldn't start yt-dlp: {0}</sys:String>
+  <sys:String x:Key="VideoDownload.InstallFailed">Couldn't download the components: {0}. Try again, or use the ones already on your PC under Download components in Settings.</sys:String>
+  <sys:String x:Key="VideoDownload.ExitCode">yt-dlp didn't succeed (exit code {0}). See the log for details.</sys:String>
+  <sys:String x:Key="Settings.VideoTools">Download components</sys:String>
+  <sys:String x:Key="VideoTools.Tooltip">yt-dlp and ffmpeg, used to download videos</sys:String>
+  <sys:String x:Key="VideoTools.NotInstalled">Not installed; you'll be asked on the first download</sys:String>
+  <sys:String x:Key="VideoTools.Installed">yt-dlp {0}, updates automatically</sys:String>
+  <sys:String x:Key="VideoTools.External">yt-dlp {0} from your folder, not updated</sys:String>
+  <sys:String x:Key="VideoTools.Install">Install</sys:String>
+  <sys:String x:Key="VideoTools.CheckUpdate">Check for updates</sys:String>
+  <!-- {0}=程序名 {1}=已下 {2}=总共 -->
+  <sys:String x:Key="VideoTools.Downloading">Downloading {0} {1} / {2}</sys:String>
+  <sys:String x:Key="VideoTools.Checking">Checking {0}...</sys:String>
+  <sys:String x:Key="VideoTools.UseFolder">Use the ones on this PC...</sys:String>
+  <sys:String x:Key="VideoTools.PickFolderTitle">Choose the folder with yt-dlp.exe and ffmpeg.exe</sys:String>
+  <sys:String x:Key="VideoTools.UseOwn">Go back to the downloaded ones</sys:String>
+  <sys:String x:Key="VideoTools.UpdateFfmpeg">Update ffmpeg</sys:String>
+  <sys:String x:Key="VideoTools.ShowLog">Show update log</sys:String>
+  <sys:String x:Key="VideoTools.EmptyLog">No components were downloaded or updated since the app started.</sys:String>
+  <sys:String x:Key="Toast.VideoToolsExternal">Now using yt-dlp and ffmpeg from this folder</sys:String>
+  <sys:String x:Key="Toast.VideoToolsOwn">Back to the downloaded yt-dlp and ffmpeg</sys:String>
+  <sys:String x:Key="Toast.YtDlpUpToDate">yt-dlp is up to date</sys:String>
+  <sys:String x:Key="Toast.YtDlpUpdated">yt-dlp updated to {0}</sys:String>
+  <sys:String x:Key="Toast.FfmpegUpdated">ffmpeg updated</sys:String>
+  <sys:String x:Key="Status.VideoNeedsWebPage">Open a video page first, then click Download.</sys:String>
+  <sys:String x:Key="Status.AllPartsExist">All of these parts are already in the folder.</sys:String>
+  <sys:String x:Key="Status.NoPartsSelected">Choose the parts to download first.</sys:String>
+  <sys:String x:Key="Status.VideoToolsNotFound">There is no yt-dlp.exe or ffmpeg.exe in this folder.</sys:String>
+  <sys:String x:Key="Status.VideoFolderFailed">Couldn't create this folder, try another location: {0}</sys:String>
 
   <!-- Relative time ({0}=HH:mm) -->
   <sys:String x:Key="Time.Today">Today {0}</sys:String>
@@ -173,14 +307,14 @@
 
   <!-- Hotkey / settings toasts -->
   <sys:String x:Key="Toast.RestoredDefaults">Defaults restored</sys:String>
-  <sys:String x:Key="Toast.ConfigExported">Exported settings, {0} favorites and {1} history entries</sys:String>
-  <sys:String x:Key="Toast.ConfigImported">Imported settings, {0} favorites and {1} history entries (previous config backed up)</sys:String>
+  <sys:String x:Key="Toast.ConfigExported">Exported settings, {0} favorites, {1} history entries and {2} groups</sys:String>
+  <sys:String x:Key="Toast.ConfigImported">Imported settings, {0} favorites, {1} history entries and {2} groups (previous config backed up)</sys:String>
   <sys:String x:Key="Config.ExportDialogTitle">Export config</sys:String>
   <sys:String x:Key="Config.ImportDialogTitle">Import config</sys:String>
   <sys:String x:Key="Config.FileFilter">Genshin Browser config (*.json)|*.json</sys:String>
   <sys:String x:Key="Dialog.Cancel">Cancel</sys:String>
   <sys:String x:Key="ImportLists.Title">Merge or replace?</sys:String>
-  <sys:String x:Key="ImportLists.Body">Some of your current favorites or history aren't in this file. Merge keeps them; Replace keeps only what's in the file.</sys:String>
+  <sys:String x:Key="ImportLists.Body">Some of your current favorites, history or groups aren't in this file. Merge keeps them; Replace keeps only what's in the file.</sys:String>
   <sys:String x:Key="ImportLists.Merge">Merge</sys:String>
   <sys:String x:Key="ImportLists.Replace">Replace</sys:String>
   <sys:String x:Key="ImportWindows.Title">Restore window size and position?</sys:String>
@@ -194,10 +328,10 @@
   <sys:String x:Key="DataDir.Close">Close</sys:String>
   <sys:String x:Key="DataDir.PickTitle">Choose a data folder</sys:String>
   <sys:String x:Key="DataDir.SwitchTitle">This folder already has Genshin Browser data</sys:String>
-  <sys:String x:Key="DataDir.SwitchBody">After switching, the settings, favorites, history and sign-ins in this folder are used.</sys:String>
+  <sys:String x:Key="DataDir.SwitchBody">After switching, the settings, favorites, history, groups and sign-ins in this folder are used.</sys:String>
   <sys:String x:Key="DataDir.Switch">Switch</sys:String>
   <sys:String x:Key="DataDir.MoveTitle">Move your current data there?</sys:String>
-  <sys:String x:Key="DataDir.MoveBody">Settings, favorites, history and sign-ins are copied; the original data stays where it is.</sys:String>
+  <sys:String x:Key="DataDir.MoveBody">Settings, favorites, history, groups and sign-ins are copied; the original data stays where it is.</sys:String>
   <sys:String x:Key="DataDir.Move">Move</sys:String>
   <sys:String x:Key="DataDir.StartFresh">Start fresh</sys:String>
   <sys:String x:Key="DataDir.RestartTitle">Restart to apply</sys:String>
@@ -299,7 +433,7 @@
   <sys:String x:Key="Status.ConfigNotRecognized">This is not a Genshin Browser config file.</sys:String>
   <sys:String x:Key="Status.ConfigNewerVersion">This config file is from a newer version of Genshin Browser. Please update first.</sys:String>
   <sys:String x:Key="Status.ConfigCorrupted">The config file is damaged and can't be read.</sys:String>
-  <sys:String x:Key="Status.ConfigTooLarge">The file is over 24 MB, so it isn't a valid config file.</sys:String>
+  <sys:String x:Key="Status.ConfigTooLarge">The file is too large to be a valid config file.</sys:String>
   <sys:String x:Key="Status.DataDirSame">That's already the current data folder.</sys:String>
   <sys:String x:Key="Status.DataDirNested">The new folder can't be inside the current data folder or contain it.</sys:String>
   <sys:String x:Key="Status.DataDirNotWritable">Can't write to this folder. Choose another one.</sys:String>
@@ -310,7 +444,7 @@
   <sys:String x:Key="Status.DataFilePreserved">{0} could not be read. The original was renamed to {1} in the data folder; starting empty this time.</sys:String>
   <sys:String x:Key="Status.DataFileBlocked">{0} could not be read (another program may be using it). It won't be written this session so the existing data isn't overwritten; restart to try again.</sys:String>
   <sys:String x:Key="ExternalApp.Title">Open external app?</sys:String>
-  <sys:String x:Key="ExternalApp.Body">{0} wants to open an external app:&#x0a;{1}&#x0a;&#x0a;Only open it if you trust this site.</sys:String>
+  <sys:String x:Key="ExternalApp.Body" xml:space="preserve">{0} wants to open an external app:&#x0a;{1}&#x0a;&#x0a;Only open it if you trust this site.</sys:String>
   <sys:String x:Key="ExternalApp.UnknownOrigin">A web page</sys:String>
   <sys:String x:Key="Status.ExternalAppFailed">Couldn't open the external app: {0}</sys:String>
   <sys:String x:Key="Status.RestartFailed">Restart failed: {0}</sys:String>
@@ -323,7 +457,12 @@
   <sys:String x:Key="Status.FavoriteRemoveFailed">Failed to remove favorite: {0}</sys:String>
   <sys:String x:Key="Status.HistoryRemoved">Removed from history.</sys:String>
   <sys:String x:Key="Status.HistoryRemoveFailed">Failed to remove: {0}</sys:String>
-  <sys:String x:Key="Status.OnlyHttp">Only http/https pages are supported.</sys:String>
+  <sys:String x:Key="Status.OnlyHttp">Only http/https pages and local videos are supported.</sys:String>
+  <sys:String x:Key="Status.LocalVideoUnsupported">Can’t play this file. Supported video formats: {0}</sys:String>
+  <sys:String x:Key="Status.LocalVideoMissing">File not found; it may have been moved or deleted: {0}</sys:String>
+  <sys:String x:Key="LocalVideo.CannotPlay">Can’t play this video: the codec isn’t supported, or the file is gone.</sys:String>
+  <sys:String x:Key="LocalVideo.OpenDialogTitle">Open a local video</sys:String>
+  <sys:String x:Key="LocalVideo.FileFilter">Video files</sys:String>
   <sys:String x:Key="Status.Opening">Opening: {0}</sys:String>
   <sys:String x:Key="Status.OpenFailed">Failed to open: {0}</sys:String>
   <sys:String x:Key="Status.DownloadCanceled">Download canceled: {0}</sys:String>
@@ -340,12 +479,12 @@
   <sys:String x:Key="Status.StartupFailed">Startup failed:\n{0}: {1}</sys:String>
   <sys:String x:Key="Status.WebView2InstallFailed">Automatic WebView2 Runtime install failed. Please install it manually.</sys:String>
   <sys:String x:Key="Status.WebView2ManualHint">Please download and install: https://developer.microsoft.com/microsoft-edge/webview2/</sys:String>
-  <sys:String x:Key="Status.WebView2MissingInstaller">WebView2 Runtime was not detected and the automatic installer is missing.&#x0a;&#x0a;{0}</sys:String>
+  <sys:String x:Key="Status.WebView2MissingInstaller" xml:space="preserve">WebView2 Runtime was not detected and the automatic installer is missing.&#x0a;&#x0a;{0}</sys:String>
   <sys:String x:Key="Status.WebView2InstallerStartFailed">Unable to start the WebView2 installer.</sys:String>
   <sys:String x:Key="Status.WebView2CoreUnavailable">The WebView2 browser core could not be created.</sys:String>
   <sys:String x:Key="Status.ClearingBrowsingData">Clearing browsing data...</sys:String>
   <sys:String x:Key="Status.BrowsingDataCleared">Browsing data cleared.</sys:String>
   <sys:String x:Key="Status.ClearBrowsingDataFailed">Failed to clear browsing data: {0}</sys:String>
-  <sys:String x:Key="Status.UnhandledException">Unhandled exception:&#x0a;{0}: {1}&#x0a;&#x0a;Details were written to the log.</sys:String>
+  <sys:String x:Key="Status.UnhandledException" xml:space="preserve">Unhandled exception:&#x0a;{0}: {1}&#x0a;&#x0a;Details were written to the log.</sys:String>
   <sys:String x:Key="Status.ErrorTitle">Genshin Browser Error</sys:String>
 </ResourceDictionary>

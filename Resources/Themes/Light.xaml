@@ -1,30 +1,30 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Claude 当前亮色奶油暖灰 + Claude 橙（clay #D97757）；按钮、Toast 用白色 -->
-  <Color x:Key="ColorBackgroundPrimary">#F9F9F7</Color>
-  <Color x:Key="ColorBackgroundSecondary">#F3F3F0</Color>
+  <!-- 雷紫（取自刻晴图标的紫色系）：偏紫的浅灰底；按钮、输入框、Toast 用白色 -->
+  <Color x:Key="ColorBackgroundPrimary">#FAF9FC</Color>
+  <Color x:Key="ColorBackgroundSecondary">#F3F1F8</Color>
   <Color x:Key="ColorBackgroundTertiary">#FFFFFF</Color>
-  <Color x:Key="ColorBackgroundHover">#E7E6E1</Color>
-  <Color x:Key="ColorBorder">#D2D1C7</Color>
-  <Color x:Key="ColorBorderStrong">#A5A49A</Color>
-  <Color x:Key="ColorAccentPrimary">#D97757</Color>
+  <Color x:Key="ColorBackgroundHover">#E8E4F1</Color>
+  <Color x:Key="ColorBorder">#D6D1E2</Color>
+  <Color x:Key="ColorBorderStrong">#A49DB6</Color>
+  <Color x:Key="ColorAccentPrimary">#7049C4</Color>
   <Color x:Key="ColorAccentSuccess">#1A7F37</Color>
   <Color x:Key="ColorAccentDanger">#CF222E</Color>
   <Color x:Key="ColorAccentWarning">#BF8700</Color>
   <Color x:Key="ColorCloseButtonPressed">#B62324</Color>
-  <!-- 模式强调色：浏览=橙，浮窗=蓝（主窗描边闪；原浮窗琥珀色与橙太近，改蓝） -->
-  <Color x:Key="ColorModeBrowsingAccent">#D97757</Color>
-  <Color x:Key="ColorModeFloatingAccent">#0969DA</Color>
+  <!-- 模式强调色：浏览=紫，浮窗=琥珀（主窗描边闪；蓝和紫太近，不用蓝） -->
+  <Color x:Key="ColorModeBrowsingAccent">#7049C4</Color>
+  <Color x:Key="ColorModeFloatingAccent">#BF8700</Color>
   <!-- 分段控件：轨道比面板底深一级、选中项为白色凸起 -->
-  <Color x:Key="ColorSegmentTrack">#EAE9E4</Color>
+  <Color x:Key="ColorSegmentTrack">#EAE6F3</Color>
   <Color x:Key="ColorSegmentThumb">#FFFFFF</Color>
-  <Color x:Key="ColorSegmentTrackBorder">#DEDDD6</Color>
-  <Color x:Key="ColorListDivider">#E7E6E1</Color>
-  <Color x:Key="ColorTextPrimary">#141413</Color>
-  <Color x:Key="ColorTextSecondary">#6D6B67</Color>
-  <Color x:Key="ColorTextTertiary">#97958D</Color>
+  <Color x:Key="ColorSegmentTrackBorder">#DDD8E9</Color>
+  <Color x:Key="ColorListDivider">#E8E4F1</Color>
+  <Color x:Key="ColorTextPrimary">#1B1724</Color>
+  <Color x:Key="ColorTextSecondary">#645E72</Color>
+  <Color x:Key="ColorTextTertiary">#857D96</Color>
   <!-- 文本选区：TextBox 以 SelectionOpacity 0.4 叠加，直接用强调色 -->
-  <Color x:Key="ColorSelection">#D97757</Color>
+  <Color x:Key="ColorSelection">#7049C4</Color>
 
   <SolidColorBrush x:Key="BackgroundPrimary" Color="{StaticResource ColorBackgroundPrimary}"/>
   <SolidColorBrush x:Key="BackgroundSecondary" Color="{StaticResource ColorBackgroundSecondary}"/>
@@ -46,11 +46,13 @@
   <SolidColorBrush x:Key="TextPrimary" Color="{StaticResource ColorTextPrimary}"/>
   <SolidColorBrush x:Key="TextSecondary" Color="{StaticResource ColorTextSecondary}"/>
   <SolidColorBrush x:Key="TextTertiary" Color="{StaticResource ColorTextTertiary}"/>
+  <!-- 列表选中项的底纹（文字用强调色，不加竖条和阴影） -->
+  <SolidColorBrush x:Key="ListSelectedBackground" Color="#E9E5F2"/>
   <SolidColorBrush x:Key="SelectionBrush" Color="{StaticResource ColorSelection}"/>
 
   <!-- 窗内对话框：卡片、底栏（Win11 对话框做法，底栏比卡片深一级）、遮罩与投影；主按钮（强调色实底）上的文字 -->
   <SolidColorBrush x:Key="DialogBackground" Color="#FFFFFF"/>
-  <SolidColorBrush x:Key="DialogFooterBackground" Color="#F3F3F0"/>
+  <SolidColorBrush x:Key="DialogFooterBackground" Color="#F3F1F8"/>
   <SolidColorBrush x:Key="ModalBackdropBrush" Color="#59141413"/>
   <SolidColorBrush x:Key="TextOnAccent" Color="#FFFFFF"/>
   <DropShadowEffect x:Key="ModalShadow" Color="#000000" Direction="270" ShadowDepth="8" BlurRadius="28" Opacity="0.18"/>

@@ -125,7 +125,7 @@ public sealed class PlaybackResumeTests
             LastPlaybackSeconds = 321,
         };
 
-        var bundle = ConfigBackupService.Create(settings, Array.Empty<FavoriteEntry>(), Array.Empty<HistoryEntry>(), DateTime.UtcNow);
+        var bundle = ConfigBackupService.Create(settings, Array.Empty<FavoriteEntry>(), Array.Empty<HistoryEntry>(), Array.Empty<VideoGroup>(), DateTime.UtcNow);
 
         Assert.Equal((string.Empty, 0d), (bundle.Settings!.LastPlaybackUrl, bundle.Settings.LastPlaybackSeconds));
     }

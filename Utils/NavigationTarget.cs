@@ -1,3 +1,4 @@
+using System.IO;
 using GenshinBrowser.Constants;
 
 namespace GenshinBrowser.Utils;
@@ -8,11 +9,12 @@ namespace GenshinBrowser.Utils;
 public static class NavigationTarget
 {
     /// <summary>
-    /// 从配置中的 LastUrl 得到合法启动地址；无效时回退默认 B 站搜索。
+    /// 从配置中的 LastUrl 得到合法启动地址（网址或本地视频）；无效、本地文件已经不在时回退默认 B 站搜索。
     /// </summary>
     public static string GetStartupUrl(string? savedUrl)
     {
-        if (EntryText.TryNormalizeHttpUrl(savedUrl, out var normalizedUrl))
+        if (EntryText.TryNormalizeEntryUrl(savedUrl, out var normalizedUrl) &&
+            (!LocalVideo.TryGetPath(normalizedUrl, out var path) || File.Exists(path)))
         {
             return normalizedUrl;
         }
@@ -67,6 +69,22 @@ public static class NavigationTarget
 
         return LimitLength(string.Format(AppConfig.Browser.SearchUrlTemplate, Uri.EscapeDataString(target)));
     }
+
+    /// <summary>
+    /// 地址栏输入里用来筛选收藏 / 历史列表的关键词。空白、当前网址、带协议的网址和本地路径不当关键词，返回空串（不筛选）。
+    /// </summary>
+    public static string GetListQuery(string? input, string? currentAddress)
+    {
+        var query = input?.Trim() ?? string.Empty;
+        var isAddress = query.Contains("://", StringComparison.Ordinal) ||
+                        LocalVideo.TryGetPath(query, out _) ||
+                        string.Equals(query, currentAddress?.Trim(), StringComparison.OrdinalIgnoreCase);
+        return isAddress ? string.Empty : query;
+    }
+
+    /// <summary>这样的输入按回车是不是去 B 站搜索（而不是打开网址）。</summary>
+    public static bool IsSearch(string input) =>
+        Build(input) == LimitLength(string.Format(AppConfig.Browser.SearchUrlTemplate, Uri.EscapeDataString(input.Trim())));
 
     public static bool IsHttpOrHttps(Uri uri)
     {

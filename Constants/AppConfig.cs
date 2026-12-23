@@ -50,10 +50,26 @@ public static class AppConfig
         public const int MaxDownloadsFileSizeBytes = 16 * 1024 * 1024;
 
         /// <summary>
-        /// 导入配置文件的大小上限：设置、浏览记录、收藏三份上限之和（约 71 MB）再留余量；
+        /// 分组数量、每个分组的条目数上限。一个分组多半是一个文件夹里的视频。
+        /// </summary>
+        public const int MaxGroups = 100;
+
+        public const int MaxGroupEntries = 1000;
+
+        public const int MaxGroupNameLength = 60;
+
+        /// <summary>
+        /// 分组文件上限：正常的几百 KB，每条几百字节。上限只防坏文件，按 10 万条、每条 2 KB（长中文路径编码后）留。
+        /// </summary>
+        public const int MaxGroupsFileSizeBytes = 200 * 1024 * 1024;
+
+        public const int GroupsSaveDebounceMs = 500;
+
+        /// <summary>
+        /// 导入配置文件的大小上限：设置、浏览记录、收藏、分组四份上限之和（约 271 MB）再留余量；
         /// 超过的不可能是本程序导出的，读入前直接拒绝。
         /// </summary>
-        public const int MaxConfigFileSizeBytes = 80 * 1024 * 1024;
+        public const int MaxConfigFileSizeBytes = 280 * 1024 * 1024;
 
         /// <summary>
         /// 日志保留天数。启动时清理超过此天数的旧日志文件。
@@ -92,6 +108,24 @@ public static class AppConfig
     }
 
     /// <summary>
+    /// 视频下载
+    /// </summary>
+    public static class Video
+    {
+        /// <summary>同时下几个；多的排队。</summary>
+        public const int MaxParallelDownloads = 2;
+
+        /// <summary>文件名（不含扩展名）最长多少字：路径总长有限，中文标题也够用。</summary>
+        public const int MaxFileNameLength = 120;
+
+        /// <summary>每个任务最多留多少字的日志，再多丢掉最早的。</summary>
+        public const int MaxLogLength = 200_000;
+
+        /// <summary>自动检查 yt-dlp 更新的间隔。</summary>
+        public static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromDays(1);
+    }
+
+    /// <summary>
     /// UI 相关配置
     /// </summary>
     public static class Ui
@@ -120,20 +154,5 @@ public static class AppConfig
         /// 搜索框过滤防抖（毫秒）。输入停止该时长后才执行列表过滤，避免每敲一键做 O(n) 全量 diff。
         /// </summary>
         public const int SearchDebounceMs = 150;
-
-        /// <summary>
-        /// 地址栏联想最多显示的候选条数（收藏在前、历史在后）。
-        /// </summary>
-        public const int MaxAddressSuggestions = 8;
-
-        /// <summary>
-        /// 搜索框占位符文本
-        /// </summary>
-        public const string SearchPlaceholder = "搜索...";
-
-        /// <summary>
-        /// 地址栏占位符文本
-        /// </summary>
-        public const string AddressBarPlaceholder = "输入网址或搜索...";
     }
 }

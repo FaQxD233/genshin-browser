@@ -29,6 +29,9 @@ public partial class MainWindow : Window, IControlBrowser
     private readonly WindowModeService _windowModeService;
     private readonly KeyboardHookService _keyboardHookService;
     private readonly DownloadsService _downloadsService;
+    private readonly GroupsService _groupsService;
+    private readonly VideoToolService _videoToolService;
+    private readonly VideoDownloadService _videoDownloadService;
 
     private AppSettings _settings = new();
     private bool _browserReady;
@@ -171,12 +174,17 @@ public partial class MainWindow : Window, IControlBrowser
         _historyService = new HistoryService(Path.Combine(_dataRoot, "history.json"));
         _favoritesService = new FavoritesService(Path.Combine(_dataRoot, "favorites.json"));
         _downloadsService = new DownloadsService(Path.Combine(_dataRoot, "downloads.json"));
+        _groupsService = new GroupsService(Path.Combine(_dataRoot, "groups.json"));
         _windowModeService = new WindowModeService(this);
         _keyboardHookService = new KeyboardHookService();
 
         // 在窗口首次显示前同步加载并恢复边界，避免先以默认位置出现再跳、
         // 以及 Loaded 异步期间默认坐标被错误写回 settings.json。
         _settings = _settingsService.Load();
+        _videoToolService = new VideoToolService(_dataRoot, () => _settings.VideoDownload, value => VideoDownloadSettings = value);
+        _videoDownloadService = new VideoDownloadService(_dataRoot, _videoToolService, _downloadsService, _groupsService, ExportCookiesAsync);
+        _videoDownloadService.Changed += VideoDownloads_OnChanged;
+        _videoDownloadService.Finished += VideoDownloads_OnFinished;
         RestoreWindowBounds();
         ThemeService.Apply(_settings.ThemeMode);
         LocalizationService.Apply(_settings.Language);
@@ -367,15 +375,16 @@ public partial class MainWindow : Window, IControlBrowser
             _keyboardHookService.AcceptInjectedInput = _settings.HotkeysAcceptInjectedInput;
             UpdateWindowTitle();
 
-            // 异步初始化历史/收藏/下载服务（构造函数不再同步读盘）。
+            // 异步初始化历史/收藏/下载/分组服务（构造函数不再同步读盘）。
             // 并行加载，不阻塞 UI 线程；完成后再构造控制窗（它会读取这些数据）。
-            // 三个任务同时启动，但逐个独立兜底：单个服务读盘失败只按空数据继续，
+            // 几个任务同时启动，但逐个独立兜底：单个服务读盘失败只按空数据继续，
             // 不像 Task.WhenAll 那样任一异常拖垮整个启动流程。
             var initTasks = new[]
             {
                 _historyService.InitializeAsync(),
                 _favoritesService.InitializeAsync(),
                 _downloadsService.InitializeAsync(),
+                _groupsService.InitializeAsync(),
             };
             foreach (var initTask in initTasks)
             {
@@ -467,6 +476,7 @@ public partial class MainWindow : Window, IControlBrowser
             _favoritesService.FlushForSessionEndAsync(),
             _historyService.FlushForSessionEndAsync(),
             _downloadsService.FlushForSessionEndAsync(),
+            _groupsService.FlushForSessionEndAsync(),
         ];
         try
         {
@@ -721,8 +731,8 @@ public partial class MainWindow : Window, IControlBrowser
             AttachCursorGuard(browser);
 
             // 启动与浏览器进程崩溃重建都走这里：上次的视频页带 t= 接着放
-            var startUrl = WithRememberedPosition(NavigationTarget.GetStartupUrl(requestedStartUrl ?? _settings.LastUrl));
-            _currentAddress = startUrl;
+            var startUrl = GetPageUrl(NavigationTarget.GetStartupUrl(requestedStartUrl ?? _settings.LastUrl));
+            _currentAddress = LocalVideo.ToAddress(startUrl);
             _browserReady = true;
             SetNavigating(true);
             core.Navigate(startUrl);
@@ -767,6 +777,8 @@ public partial class MainWindow : Window, IControlBrowser
         core.ContainsFullScreenElementChanged += BrowserView_OnContainsFullScreenElementChanged;
         core.LaunchingExternalUriScheme += BrowserView_OnLaunchingExternalUriScheme;
         core.WebMessageReceived += BrowserView_OnWebMessageReceived;
+        core.AddWebResourceRequestedFilter($"https://{LocalVideo.PlayerHost}/*", CoreWebView2WebResourceContext.Document);
+        core.WebResourceRequested += BrowserView_OnWebResourceRequested;
         _browserEventControl = browser;
         _browserEventCore = core;
     }
@@ -811,6 +823,7 @@ public partial class MainWindow : Window, IControlBrowser
                 core.ContainsFullScreenElementChanged -= BrowserView_OnContainsFullScreenElementChanged;
                 core.LaunchingExternalUriScheme -= BrowserView_OnLaunchingExternalUriScheme;
                 core.WebMessageReceived -= BrowserView_OnWebMessageReceived;
+                core.WebResourceRequested -= BrowserView_OnWebResourceRequested;
             }
             catch
             {
@@ -823,6 +836,7 @@ public partial class MainWindow : Window, IControlBrowser
             _browserEventControl = null;
             _browserEventCore = null;
             _isVideoFilled = false;
+            _localVideoFolderMapped = false;
             _playbackIconRefreshTimer?.Stop();
             SetVideoPlaying(playing: false);
             UpdateTitleBarButtons();
@@ -952,7 +966,7 @@ public partial class MainWindow : Window, IControlBrowser
         }
 
         _browserRecoveryInProgress = true;
-        var recoveryUrl = EntryText.TryNormalizeHttpUrl(_currentAddress, out var normalizedUrl)
+        var recoveryUrl = EntryText.TryNormalizeEntryUrl(_currentAddress, out var normalizedUrl)
             ? normalizedUrl
             : AppConfig.Browser.DefaultUrl;
 
@@ -1142,6 +1156,11 @@ public partial class MainWindow : Window, IControlBrowser
             return;
         }
 
+        if (_browserEventCore is { } core)
+        {
+            UpdateLocalVideoAccess(core, e.Uri);
+        }
+
         if (e.IsRedirected)
         {
             return;
@@ -1164,6 +1183,11 @@ public partial class MainWindow : Window, IControlBrowser
             {
                 var currentUrl = BrowserView.CoreWebView2.Source;
                 var title = BrowserView.CoreWebView2.DocumentTitle;
+                if (LocalVideo.IsPlayerPage(currentUrl))
+                {
+                    _ = StartLocalVideoAsync(BrowserView.CoreWebView2);
+                }
+
                 await _historyService.AddEntryAsync(currentUrl, string.IsNullOrWhiteSpace(title) ? currentUrl : title);
                 // PageBootstrapScript 已通过 AddScriptToExecuteOnDocumentCreatedAsync 注册，
                 // 会自动在每个新文档执行；脚本内部用 id 去重，无需在此重复执行。
@@ -1181,6 +1205,8 @@ public partial class MainWindow : Window, IControlBrowser
                 // 不是加载失败：点下载链接（导航转为下载）、被新导航顶掉、页面 window.stop() 都以 ConnectionAborted 收尾，
                 // 取消导航为 OperationCanceled。只收起加载态，不弹「加载失败」。
                 SetNavigating(false);
+                // 还留在本地视频的播放页：跳转开始时撤掉的文件夹访问要还回去，否则正在放的视频会断
+                UpdateLocalVideoAccess(BrowserView.CoreWebView2, BrowserView.CoreWebView2.Source);
             }
             else
             {
@@ -1307,14 +1333,17 @@ public partial class MainWindow : Window, IControlBrowser
 
         try
         {
-            var newUrl = BrowserView.CoreWebView2.Source;
-            if (string.IsNullOrWhiteSpace(newUrl))
+            var source = BrowserView.CoreWebView2.Source;
+            if (string.IsNullOrWhiteSpace(source))
             {
                 return false;
             }
 
+            // 播放页的网址换成文件路径，地址栏、收藏、续播都按路径走
+            var newUrl = LocalVideo.ToAddress(source);
+
             var addressChanged = !string.Equals(_currentAddress, newUrl, StringComparison.Ordinal);
-            var canPersist = EntryText.TryNormalizeHttpUrl(newUrl, out var persistedUrl);
+            var canPersist = EntryText.TryNormalizeEntryUrl(newUrl, out var persistedUrl);
             var persistedUrlChanged = canPersist &&
                                       !string.Equals(_settings.LastUrl, persistedUrl, StringComparison.Ordinal);
             if (!addressChanged && !persistedUrlChanged)
@@ -2280,7 +2309,7 @@ public partial class MainWindow : Window, IControlBrowser
     private void PlaybackSampleTimer_OnTick(object? sender, EventArgs e) => _ = SamplePlaybackPositionAsync();
 
     /// <summary>
-    /// 读当前页视频的进度记进设置。只读 B 站 / YouTube 视频页（见 <see cref="PlaybackResume"/>）；
+    /// 读当前页视频的进度记进设置。只读 B 站 / YouTube 视频页和本地视频（见 <see cref="PlaybackResume.CanResume"/>）；
     /// 读不到（没有视频、时长还未知、页面正在跳转）时不动已记的，免得刚打开、播放器还没跳到 t= 时把进度清掉。
     /// </summary>
     private async Task SamplePlaybackPositionAsync()
@@ -2302,7 +2331,7 @@ public partial class MainWindow : Window, IControlBrowser
             return;
         }
 
-        if (core is null || !EntryText.TryNormalizeHttpUrl(source, out var url) || !PlaybackResume.SupportsTimeParameter(url))
+        if (core is null || !EntryText.TryNormalizeEntryUrl(source, out var url) || !PlaybackResume.CanResume(url))
         {
             return;
         }
@@ -2349,28 +2378,19 @@ public partial class MainWindow : Window, IControlBrowser
         }
     }
 
-    /// <summary>打开的正是上次记下进度的视频页时，带上 t= 接着放；否则原样返回。</summary>
-    private string WithRememberedPosition(string url) =>
-        _settings.LastPlaybackSeconds > 0 &&
-        EntryText.TryNormalizeHttpUrl(url, out var normalized) &&
-        string.Equals(normalized, _settings.LastPlaybackUrl, StringComparison.Ordinal)
-            ? PlaybackResume.WithTime(url, _settings.LastPlaybackSeconds)
-            : url;
-
     /// <summary>
     /// 重新加载当前页（渲染进程崩溃 / 卡死后恢复用）。是上次记下进度的视频页时改为带 t= 打开，
     /// 接着刚才的位置放，而不是从头或从启动时网址里的旧 t 放。
     /// </summary>
     private void ReloadAtRememberedPosition()
     {
-        var resumeUrl = WithRememberedPosition(_currentAddress);
-        if (string.Equals(resumeUrl, _currentAddress, StringComparison.Ordinal))
+        if (GetRememberedSeconds(_currentAddress) > 0)
         {
-            BrowserView.Reload();
+            BrowserView.CoreWebView2.Navigate(GetPageUrl(_currentAddress));
         }
         else
         {
-            BrowserView.CoreWebView2.Navigate(resumeUrl);
+            BrowserView.Reload();
         }
     }
 
@@ -2918,6 +2938,16 @@ public partial class MainWindow : Window, IControlBrowser
             return;
         }
 
+        if (LocalVideo.TryGetPath(input, out var path))
+        {
+            if (OpenLocalVideo(path))
+            {
+                SetPlayingGroup(string.Empty);
+            }
+
+            return;
+        }
+
         var target = NavigationTarget.Build(input);
         if (target is null)
         {
@@ -2925,13 +2955,20 @@ public partial class MainWindow : Window, IControlBrowser
             return;
         }
 
+        SetPlayingGroup(string.Empty);
+        NavigateToPage(target, target);
+    }
+
+    /// <summary>让浏览器打开 <paramref name="pageUrl"/>，地址栏和提示里显示 <paramref name="address"/>（本地视频是文件路径）。</summary>
+    private void NavigateToPage(string pageUrl, string address)
+    {
         try
         {
             SetNavigating(true);
-            BrowserView.CoreWebView2.Navigate(target);
-            _currentAddress = target;
+            BrowserView.CoreWebView2.Navigate(pageUrl);
+            _currentAddress = address;
             SetStatusMessage(
-                LocalizationService.Format("Status.Opening", target),
+                LocalizationService.Format("Status.Opening", address),
                 StatusLevel.Info,
                 BrowserStateChangeKind.Navigation);
         }
@@ -2992,6 +3029,7 @@ public partial class MainWindow : Window, IControlBrowser
         var problems = new[]
         {
             _settingsService.LoadProblem, _favoritesService.LoadProblem, _historyService.LoadProblem, _downloadsService.LoadProblem,
+            _groupsService.LoadProblem,
         };
         foreach (var problem in problems.OfType<DataFileProblem>())
         {
@@ -3029,16 +3067,17 @@ public partial class MainWindow : Window, IControlBrowser
         Close();
     }
 
-    /// <summary>导出配置（设置、收藏、浏览记录）到 <paramref name="path"/>，返回写入的收藏 / 浏览记录条数。</summary>
-    public async Task<(int Favorites, int History)> ExportConfigAsync(string path)
+    /// <summary>导出配置（设置、收藏、浏览记录、分组）到 <paramref name="path"/>，返回写入的收藏 / 浏览记录条数、分组个数。</summary>
+    public async Task<(int Favorites, int History, int Groups)> ExportConfigAsync(string path)
     {
         // 先把窗口此刻的位置大小与当前页面写进内存设置，导出的才是现在的状态
         SaveWindowBounds();
         _controlWindow?.SaveWindowBounds();
         CaptureCurrentUrlToSettings();
-        var bundle = ConfigBackupService.Create(_settings, _favoritesService.GetEntries(), _historyService.GetEntries(), DateTime.UtcNow);
+        var bundle = ConfigBackupService.Create(
+            _settings, _favoritesService.GetEntries(), _historyService.GetEntries(), _groupsService.Groups, DateTime.UtcNow);
         await ConfigBackupService.WriteAsync(path, bundle).ConfigureAwait(true);
-        return (bundle.Favorites?.Count ?? 0, bundle.History?.Count ?? 0);
+        return (bundle.Favorites?.Count ?? 0, bundle.History?.Count ?? 0, bundle.Groups?.Count ?? 0);
     }
 
     /// <summary>导入配置里的窗口大小 / 位置与当前比较，导入前据此询问用哪一套。</summary>
@@ -3073,7 +3112,7 @@ public partial class MainWindow : Window, IControlBrowser
 
     /// <summary>
     /// 导入已经 <see cref="ConfigBackupService.Parse"/> 校验清洗过的配置：先把当前配置备份到数据目录下的
-    /// backups 文件夹（before-import.json），再即时应用设置、按 <paramref name="mergeLists"/> 合并或替换收藏与浏览记录，
+    /// backups 文件夹（before-import.json），再即时应用设置、按 <paramref name="mergeLists"/> 合并或替换收藏、浏览记录与分组，
     /// 最后打开文件里记录的上次页面。<paramref name="applyWindowBounds"/> 为 false 时窗口大小与位置保持现在的。
     /// </summary>
     public async Task ImportConfigAsync(ConfigBundle bundle, bool mergeLists, bool applyWindowBounds)
@@ -3094,6 +3133,11 @@ public partial class MainWindow : Window, IControlBrowser
         if (bundle.History is { } history)
         {
             await _historyService.ImportAsync(history, mergeLists).ConfigureAwait(true);
+        }
+
+        if (bundle.Groups is { } groups)
+        {
+            await _groupsService.ImportAsync(groups, mergeLists).ConfigureAwait(true);
         }
 
         NotifyBrowserState(BrowserStateChangeKind.All);
@@ -3688,6 +3732,12 @@ public partial class MainWindow : Window, IControlBrowser
 
     public void CancelDownload(DownloadItem item)
     {
+        if (item.IsVideo)
+        {
+            _videoDownloadService.Cancel(item);
+            return;
+        }
+
         if (_downloadsService.TryCancel(item))
         {
             _pendingDownloadProgress.TryRemove(item, out _);
@@ -3704,6 +3754,12 @@ public partial class MainWindow : Window, IControlBrowser
 
     public void RetryDownload(DownloadItem item)
     {
+        if (item.IsVideo)
+        {
+            _videoDownloadService.Retry(item);
+            return;
+        }
+
         if (_isShuttingDown || !item.CanRetry ||
             !EntryText.TryValidateHttpUrl(item.SourceUri, out var retryUri))
         {
@@ -3889,7 +3945,7 @@ public partial class MainWindow : Window, IControlBrowser
 
     public void OpenDownloadFile(DownloadItem item)
     {
-        if (!_downloadsService.OpenFile(item))
+        if (!TryPlayDownloadedVideo(item) && !_downloadsService.OpenFile(item))
         {
             SetStatusMessage(LocalizationService.Get("Status.CannotOpenFile"), StatusLevel.Warning);
         }
@@ -4132,7 +4188,7 @@ public partial class MainWindow : Window, IControlBrowser
     }
 
     /// <summary>
-    /// 模式切换时主窗边缘短暂描边闪（浏览橙 / 浮窗蓝，色值来自主题 token）。
+    /// 模式切换时主窗边缘短暂描边闪（浏览紫 / 浮窗琥珀，色值来自主题 token）。
     /// </summary>
     private void FlashModeBorder(bool floating)
     {
@@ -4145,8 +4201,8 @@ public partial class MainWindow : Window, IControlBrowser
         ModeFlashBorder.BorderBrush = TryFindResource(key) as System.Windows.Media.Brush
             ?? new System.Windows.Media.SolidColorBrush(
                 floating
-                    ? System.Windows.Media.Color.FromRgb(0x58, 0xA6, 0xFF)
-                    : System.Windows.Media.Color.FromRgb(0xD9, 0x77, 0x57));
+                    ? System.Windows.Media.Color.FromRgb(0xF0, 0xA0, 0x20)
+                    : System.Windows.Media.Color.FromRgb(0x70, 0x49, 0xC4));
 
         var anim = new System.Windows.Media.Animation.DoubleAnimationUsingKeyFrames();
         anim.KeyFrames.Add(new System.Windows.Media.Animation.LinearDoubleKeyFrame(0, System.Windows.Media.Animation.KeyTime.FromTimeSpan(TimeSpan.Zero)));
@@ -4331,6 +4387,8 @@ public partial class MainWindow : Window, IControlBrowser
 
         DetachAllDownloadOperations(markInterrupted: true);
         ClearPendingDownloadRetry();
+        _videoDownloadService.Dispose();
+        _videoToolService.Dispose();
 
         // 取消事件订阅
         LocationChanged -= MainWindow_OnLocationOrSizeChanged;
@@ -4403,6 +4461,15 @@ public partial class MainWindow : Window, IControlBrowser
             FileLogger.LogException(ex, "Flush downloads before close");
         }
 
+        try
+        {
+            await _groupsService.FlushAsync();
+        }
+        catch (Exception ex)
+        {
+            FileLogger.LogException(ex, "Flush groups before close");
+        }
+
         try { _settingsService.Dispose(); }
         catch (Exception ex) { FileLogger.LogException(ex, "Dispose settings service"); }
 
@@ -4414,6 +4481,9 @@ public partial class MainWindow : Window, IControlBrowser
 
         try { _downloadsService.Dispose(); }
         catch (Exception ex) { FileLogger.LogException(ex, "Dispose downloads service"); }
+
+        try { _groupsService.Dispose(); }
+        catch (Exception ex) { FileLogger.LogException(ex, "Dispose groups service"); }
 
         // 最后等待后台日志队列排空，避免进程退出丢日志。
         await FileLogger.FlushAsync();
@@ -4827,6 +4897,10 @@ public partial class MainWindow : Window, IControlBrowser
         if (TryParsePlaybackStateMessage(message, out var playing))
         {
             SetVideoPlaying(playing);
+        }
+        else if (message == LocalVideoEndedMessage && LocalVideo.IsPlayerPage(e.Source))
+        {
+            PlayNextInGroup(e.Source);
         }
     }
 

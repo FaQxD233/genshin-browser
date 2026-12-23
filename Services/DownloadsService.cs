@@ -87,8 +87,24 @@ public sealed class DownloadsService : IDisposable
             _operations[item] = operation;
         }
 
+        Add(item);
+    }
+
+    /// <summary>加到列表最前（视频下载没有对应的浏览器下载操作，直接用这个）。</summary>
+    public void Add(DownloadItem item)
+    {
         Downloads.Insert(0, item);
         TrimFinishedExcess();
+        QueuePersist();
+    }
+
+    /// <summary>重新开始一个视频下载，移到列表最前。</summary>
+    public void Restart(DownloadItem item)
+    {
+        item.ReceivedBytes = 0;
+        item.StartedAtUtc = DateTime.UtcNow;
+        item.State = DownloadState.InProgress;
+        MoveToTop(item);
         QueuePersist();
     }
 
@@ -117,13 +133,20 @@ public sealed class DownloadsService : IDisposable
         item.StartedAtUtc = DateTime.UtcNow;
         item.State = DownloadState.InProgress;
 
+        MoveToTop(item);
+        QueuePersist();
+    }
+
+    /// <summary>某个任务的内容变了（批量下载解析完，定下了文件名和格式）：存盘。</summary>
+    public void SaveChanges() => QueuePersist();
+
+    private void MoveToTop(DownloadItem item)
+    {
         var index = Downloads.IndexOf(item);
         if (index > 0)
         {
             Downloads.Move(index, 0);
         }
-
-        QueuePersist();
     }
 
     /// <summary>
@@ -138,6 +161,7 @@ public sealed class DownloadsService : IDisposable
             var state = Downloads[i].State;
             if (state is DownloadState.Completed or DownloadState.Canceled or DownloadState.Interrupted)
             {
+                VideoDownloadService.DeleteLeftovers(Downloads[i]);
                 Downloads.RemoveAt(i);
             }
         }
@@ -300,6 +324,7 @@ public sealed class DownloadsService : IDisposable
             var state = Downloads[i].State;
             if (state is DownloadState.Completed or DownloadState.Canceled or DownloadState.Interrupted)
             {
+                VideoDownloadService.DeleteLeftovers(Downloads[i]);
                 Downloads.RemoveAt(i);
                 removed++;
             }
@@ -333,6 +358,7 @@ public sealed class DownloadsService : IDisposable
                 ReceivedBytes = item.ReceivedBytes,
                 State = item.State,
                 StartedAtUtc = item.StartedAtUtc,
+                Video = item.Video,
             })
             .ToList();
     }
@@ -357,7 +383,8 @@ public sealed class DownloadsService : IDisposable
                 source.TotalBytes != target.TotalBytes ||
                 source.ReceivedBytes != target.ReceivedBytes ||
                 source.State != target.State ||
-                source.StartedAtUtc != target.StartedAtUtc)
+                source.StartedAtUtc != target.StartedAtUtc ||
+                source.Video != target.Video)
             {
                 return false;
             }
@@ -416,6 +443,7 @@ public sealed class DownloadsService : IDisposable
                 ReceivedBytes = receivedBytes,
                 State = state,
                 StartedAtUtc = EntryText.NormalizeUtcTimestamp(entry.StartedAtUtc, fallbackTime),
+                Video = IsValid(entry.Video) ? entry.Video : null,
             });
 
             if (result.Count == AppConfig.Data.MaxDownloadItems)
@@ -426,6 +454,18 @@ public sealed class DownloadsService : IDisposable
 
         return result;
     }
+
+    /// <summary>
+    /// 视频下载的记录能不能用。临时文件夹名必须是自己起的那种：清记录时会整个删掉它，不能被改坏的文件指到别处。
+    /// </summary>
+    private static bool IsValid(VideoDownloadRequest? video) =>
+        video is not null &&
+        EntryText.TryValidateHttpUrl(video.PageUrl, out _) &&
+        (string.IsNullOrEmpty(video.Format) ? video.Preference is { Codec: not null } : video.Preference is null) &&
+        !string.IsNullOrEmpty(video.FileName) && video.FileName.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+        !string.IsNullOrEmpty(video.Folder) && Path.IsPathFullyQualified(video.Folder) &&
+        video.TempName is { Length: 12 } temp && temp.StartsWith(".gb-", StringComparison.Ordinal) && temp.Skip(4).All(char.IsAsciiHexDigit) &&
+        video.GroupId is not null && video.QualityText is not null;
 
     private sealed class PersistedDownloadEntry
     {
@@ -442,5 +482,7 @@ public sealed class DownloadsService : IDisposable
         public DownloadState State { get; set; }
 
         public DateTime StartedAtUtc { get; set; }
+
+        public VideoDownloadRequest? Video { get; set; }
     }
 }

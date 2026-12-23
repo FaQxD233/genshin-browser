@@ -6,6 +6,7 @@ using System.Windows.Media;
 using GenshinBrowser.Constants;
 using GenshinBrowser.Models;
 using GenshinBrowser.Services;
+using GenshinBrowser.Utils;
 using GenshinBrowser.ViewModels;
 
 namespace GenshinBrowser.Windows;
@@ -19,18 +20,7 @@ public partial class ControlWindow : Window
     private bool _isRestoringBounds;
     // 最近一次正常状态下的位置：从最小化还原回到这里时不算用户拖动
     private Point _lastNormalPosition = new(double.NaN, double.NaN);
-    // 程序回填地址栏（打开联想候选后写入其网址）时不重新触发联想
-    private bool _suppressAddressSuggestions;
     private System.Windows.Threading.DispatcherTimer? _boundsDebounceTimer;
-    // 滚轮平滑滚动的缓动函数可复用（无状态）；DoubleAnimation 必须每次实例化：
-    // WPF 动画时钟会跟随未冻结 Timeline 的属性变更，共享实例会让一个列表仍在
-    // 进行的滚动动画被另一个列表的目标位置劫持。
-    private static readonly System.Windows.Media.Animation.EasingFunctionBase SmoothScrollEasing =
-        new System.Windows.Media.Animation.CubicEase
-        {
-            EasingMode = System.Windows.Media.Animation.EasingMode.EaseOut
-        };
-
     public ControlWindow(IControlBrowser browser)
     {
         InitializeComponent();
@@ -53,9 +43,6 @@ public partial class ControlWindow : Window
         // 点击空白区域时让输入框失焦（WPF 默认点到 Panel/Border 不会挪走键盘焦点）
         PreviewMouseDown += ControlWindow_OnPreviewMouseDown;
         ThemeService.ThemeChanged += ThemeService_OnThemeChanged;
-
-        EnableSmoothScrolling(HistoryListBox);
-        EnableSmoothScrolling(FavoritesListBox);
     }
 
     public bool AllowClose { get; set; }
@@ -96,7 +83,7 @@ public partial class ControlWindow : Window
     }
 
     /// <summary>
-    /// 用主窗当前尺寸更新设置面板宽高显示；用户正在编辑输入框时跳过。
+    /// 用主窗当前尺寸更新设置页的宽高显示；用户正在编辑输入框时跳过。
     /// </summary>
     public void RefreshWindowSizeDisplay()
     {
@@ -106,7 +93,7 @@ public partial class ControlWindow : Window
             return;
         }
 
-        if (BrowserWindowWidthBox.IsKeyboardFocusWithin || BrowserWindowHeightBox.IsKeyboardFocusWithin)
+        if (SettingsPage.IsEditingWindowSize)
         {
             return;
         }
@@ -114,29 +101,8 @@ public partial class ControlWindow : Window
         _viewModel.SyncWindowSizeTexts();
     }
 
-    /// <summary>设置面板右上角「管理配置」：在按钮下方右对齐弹出菜单（导入、导出配置、恢复默认）。</summary>
-    private void ManageConfigButton_OnClick(object sender, RoutedEventArgs e)
-    {
-        if (ManageConfigButton.ContextMenu is not { } menu)
-        {
-            return;
-        }
-
-        menu.PlacementTarget = ManageConfigButton;
-        menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Custom;
-        menu.CustomPopupPlacementCallback = static (popupSize, targetSize, _) =>
-        [
-            new System.Windows.Controls.Primitives.CustomPopupPlacement(
-                new Point(targetSize.Width - popupSize.Width, targetSize.Height + 4),
-                System.Windows.Controls.Primitives.PopupPrimaryAxis.Horizontal),
-        ];
-        menu.IsOpen = true;
-    }
-
-    private void RestoreDefaultsMenuItem_OnClick(object sender, RoutedEventArgs e) =>
-        _viewModel.RestoreDefaultSettingsCommand.Execute(null);
-
-    private async void ExportConfigMenuItem_OnClick(object sender, RoutedEventArgs e)
+    /// <summary>「管理配置 → 导出配置」。</summary>
+    internal async void ExportConfig()
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
@@ -156,7 +122,7 @@ public partial class ControlWindow : Window
     /// 导入配置：选文件 → 校验 → 有冲突时依次在窗内询问（任一步取消则什么都不改）：
     /// 现有收藏 / 浏览记录里有文件里没有的网址时问合并还是替换；窗口大小 / 位置与现在不同时问是否恢复 → 导入。
     /// </summary>
-    private async void ImportConfigMenuItem_OnClick(object sender, RoutedEventArgs e)
+    internal async void ImportConfig()
     {
         var dialog = new Microsoft.Win32.OpenFileDialog
         {
@@ -213,7 +179,7 @@ public partial class ControlWindow : Window
     /// 「管理配置 → 数据目录」：卡片显示当前位置，可打开文件夹或更改位置。新位置已有本程序数据则切换过去，没有则可选搬过去
     /// 或从空白开始；确认后记下设置（下次启动生效），再问是否立即重启——浏览器数据目录在运行中被占用，只能重启后切换。
     /// </summary>
-    private async void DataDirectoryMenuItem_OnClick(object sender, RoutedEventArgs e)
+    internal async void ChangeDataDirectory()
     {
         var current = AppPaths.DataRoot;
         var action = await AskAsync(
@@ -301,7 +267,8 @@ public partial class ControlWindow : Window
         }
     }
 
-    private static void OpenFolder(string path)
+    /// <summary>在资源管理器里打开文件夹。</summary>
+    internal static void OpenFolder(string path)
     {
         try
         {
@@ -313,7 +280,7 @@ public partial class ControlWindow : Window
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            FileLogger.LogException(ex, "Open data directory");
+            FileLogger.LogException(ex, "Open folder");
         }
     }
 
@@ -330,6 +297,8 @@ public partial class ControlWindow : Window
         _modalChoice = new TaskCompletionSource<int?>();
         ModalTitle.Text = title;
         ModalBody.Text = body;
+        ModalBody.Visibility = body.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ModalInput.Visibility = Visibility.Collapsed;
         for (var i = 0; i <= choices.Count; i++)
         {
             var index = i;
@@ -353,6 +322,23 @@ public partial class ControlWindow : Window
         return _modalChoice.Task;
     }
 
+    /// <summary>窗内询问一行文字；取消返回 null。</summary>
+    private async Task<string?> AskTextAsync(string title, string text, string acceptLabel)
+    {
+        var choice = AskAsync(title, string.Empty, [acceptLabel]);
+        ModalInput.Text = text;
+        ModalInput.Visibility = Visibility.Visible;
+        // 排在 AskAsync 给主按钮焦点之后：直接打字就行
+        _ = Dispatcher.InvokeAsync(
+            () =>
+            {
+                ModalInput.Focus();
+                ModalInput.SelectAll();
+            },
+            System.Windows.Threading.DispatcherPriority.Input);
+        return await choice.ConfigureAwait(true) is null ? null : ModalInput.Text.Trim();
+    }
+
     private void CloseModal(int? choice)
     {
         ModalLayer.Visibility = Visibility.Collapsed;
@@ -369,35 +355,145 @@ public partial class ControlWindow : Window
             e.Handled = true;
             CloseModal(null);
         }
-    }
-
-    private void PercentBox_OnGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
-    {
-        _viewModel.UpdatePercentInputFocus(
-            OpacityPercentBox.IsKeyboardFocusWithin,
-            ZoomPercentBox.IsKeyboardFocusWithin);
-    }
-
-    private void OpacityPercentBox_OnLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
-    {
-        _viewModel.UpdatePercentInputFocus(
-            OpacityPercentBox.IsKeyboardFocusWithin,
-            ZoomPercentBox.IsKeyboardFocusWithin);
-        if (_viewModel.ApplyOpacityCommand.CanExecute(null))
+        else if (e.Key == Key.Enter && ModalInput.IsKeyboardFocusWithin)
         {
-            _viewModel.ApplyOpacityCommand.Execute(null);
+            e.Handled = true;
+            CloseModal(0);
         }
     }
 
-    private void ZoomPercentBox_OnLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    /// <summary>新建分组：起名字 → 建好返回；取消、重名、满了返回 null（原因已提示）。</summary>
+    internal async Task<VideoGroup?> CreateGroupAsync()
     {
-        _viewModel.UpdatePercentInputFocus(
-            OpacityPercentBox.IsKeyboardFocusWithin,
-            ZoomPercentBox.IsKeyboardFocusWithin);
-        if (_viewModel.ApplyZoomCommand.CanExecute(null))
+        var name = await AskTextAsync(
+            LocalizationService.Get("Groups.New"), string.Empty, LocalizationService.Get("Groups.Create"));
+        return name is not null && _viewModel.Groups.CheckName(name, renaming: null) ? _viewModel.Groups.Create(name) : null;
+    }
+
+    internal async void RenameGroup(VideoGroup group)
+    {
+        var name = await AskTextAsync(
+            LocalizationService.Get("Groups.Rename"), group.Name, LocalizationService.Get("Groups.RenameConfirm"));
+        if (name is not null && _viewModel.Groups.CheckName(name, group))
         {
-            _viewModel.ApplyZoomCommand.Execute(null);
+            _viewModel.Groups.Rename(group, name);
         }
+    }
+
+    internal async void DeleteGroup(VideoGroup group)
+    {
+        var choice = await AskAsync(
+            LocalizationService.Format("Groups.DeleteTitle", group.Name),
+            LocalizationService.Get("Groups.DeleteBody"),
+            [LocalizationService.Get("Groups.DeleteConfirm")]);
+        if (choice == 0)
+        {
+            _viewModel.Groups.Delete(group);
+        }
+    }
+
+    /// <summary>从列表里移除好几条之前问一下。</summary>
+    internal async Task<bool> ConfirmRemoveAsync(int count) => await AskAsync(
+        LocalizationService.Format("Remove.ManyTitle", count),
+        LocalizationService.Get("Remove.ManyBody"),
+        [LocalizationService.Get("Remove.Confirm")]) == 0;
+
+    internal async void CancelAllDownloads()
+    {
+        var choice = await AskAsync(
+            LocalizationService.Format("Downloads.CancelAllTitle", _viewModel.Downloads.Count(item => item.CanCancel)),
+            LocalizationService.Get("Downloads.CancelAllBody"),
+            [LocalizationService.Get("Downloads.CancelAll")],
+            LocalizationService.Get("Downloads.KeepDownloading"));
+        if (choice == 0)
+        {
+            _viewModel.CancelAllDownloads();
+        }
+    }
+
+    internal void DownloadVideos(IReadOnlyList<(string Url, string Title)> videos) => _viewModel.DownloadVideos(videos);
+
+    /// <summary>选一个文件夹和分组关联。</summary>
+    internal void LinkGroupFolder(VideoGroup group)
+    {
+        if (PickFolder(LocalizationService.Get("Groups.PickFolderTitle"), group.Folder) is { } folder)
+        {
+            _ = _viewModel.Groups.SetFolderAsync(group, folder);
+        }
+    }
+
+    /// <summary>「加入分组」的菜单：列出各分组（都已经在里面的打勾），最后一项新建。<paramref name="target"/> 为 null 时在鼠标位置弹出。</summary>
+    internal void ShowAddToGroupMenu(IReadOnlyList<(string Url, string Title)> entries, UIElement? target = null)
+    {
+        var urls = entries.Select(entry => EntryText.TryNormalizeEntryUrl(entry.Url, out var url) ? url : string.Empty).ToList();
+        var menu = new ContextMenu();
+        foreach (var group in _browser.Groups.Groups)
+        {
+            var isIn = urls.TrueForAll(url => GroupsService.Contains(group, url));
+            menu.Items.Add(CreateMenuItem(group.Name, isIn, () => _viewModel.Groups.Add(group, entries)));
+        }
+
+        if (menu.Items.Count > 0)
+        {
+            menu.Items.Add(new Separator());
+        }
+
+        menu.Items.Add(CreateMenuItem(LocalizationService.Get("Groups.NewMenu"), isChecked: false, AddToNewGroup));
+        if (target is not null)
+        {
+            menu.PlacementTarget = target;
+            menu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
+            menu.VerticalOffset = 4;
+        }
+
+        menu.IsOpen = true;
+
+        async void AddToNewGroup()
+        {
+            if (await CreateGroupAsync() is { } group)
+            {
+                _viewModel.Groups.Add(group, entries);
+            }
+        }
+    }
+
+    internal IReadOnlyList<VideoGroup> Groups => _browser.Groups.Groups;
+
+    /// <summary>菜单里的一项；同一个菜单里有打勾的项时，没勾的也留出勾的位置。</summary>
+    internal static MenuItem CreateMenuItem(string text, bool isChecked, Action action)
+    {
+        var item = new MenuItem
+        {
+            Header = new TextBlock { Text = text, MaxWidth = 240, TextTrimming = TextTrimming.CharacterEllipsis },
+            Icon = new TextBlock
+            {
+                Style = (Style)Application.Current.FindResource("Mdl2IconText"),
+                Text = isChecked ? "\uE73E" : string.Empty,
+                FontSize = 12,
+            },
+        };
+        item.Click += (_, _) => action();
+        return item;
+    }
+
+    /// <summary>选一个已有 yt-dlp 和 ffmpeg 的文件夹（比如 ytdlp-interface 的）。</summary>
+    internal void ChooseVideoToolsFolder()
+    {
+        if (PickFolder(LocalizationService.Get("VideoTools.PickFolderTitle"), _browser.VideoDownloadSettings.ToolsFolder) is { } folder)
+        {
+            _viewModel.Video.UseToolsFolder(folder);
+        }
+    }
+
+    internal string? PickFolder(string title, string initialFolder)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = title };
+        if (System.IO.Directory.Exists(initialFolder))
+        {
+            dialog.InitialDirectory = initialFolder;
+        }
+
+        return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
     }
 
     public void ShowNearBrowserWindow()
@@ -511,167 +607,6 @@ public partial class ControlWindow : Window
         base.OnClosing(e);
     }
 
-    private void EnableSmoothScrolling(System.Windows.Controls.ListBox listBox)
-    {
-        listBox.Loaded += (_, _) => TryAttachSmoothScroll(listBox);
-        listBox.IsVisibleChanged += (_, _) => TryAttachSmoothScroll(listBox);
-    }
-
-    private void TryAttachSmoothScroll(System.Windows.Controls.ListBox listBox)
-    {
-        if (!listBox.IsVisible || VisualTreeHelper.GetChildrenCount(listBox) == 0)
-        {
-            return;
-        }
-
-        if (VisualTreeHelper.GetChild(listBox, 0) is Border loadedBorder &&
-            loadedBorder.Child is ScrollViewer scrollViewer)
-        {
-            scrollViewer.PreviewMouseWheel -= SmoothScrollViewer_PreviewMouseWheel;
-            scrollViewer.PreviewMouseWheel += SmoothScrollViewer_PreviewMouseWheel;
-        }
-    }
-
-    private void SmoothScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
-    {
-        var scrollViewer = (ScrollViewer)sender;
-        var currentOffset = scrollViewer.VerticalOffset;
-        var delta = e.Delta * AppConfig.Ui.SmoothScrollFactor;
-        var targetOffset = currentOffset - delta;
-        var maxScroll = scrollViewer.ExtentHeight - scrollViewer.ViewportHeight;
-        targetOffset = Math.Max(0, Math.Min(maxScroll, targetOffset));
-
-        if ((currentOffset <= 0 && e.Delta > 0) ||
-            (currentOffset >= maxScroll && e.Delta < 0))
-        {
-            e.Handled = false;
-            return;
-        }
-
-        scrollViewer.BeginAnimation(ScrollViewerBehavior.VerticalOffsetProperty, null);
-        var animation = new System.Windows.Media.Animation.DoubleAnimation(
-            currentOffset,
-            targetOffset,
-            TimeSpan.FromMilliseconds(AppConfig.Ui.SmoothScrollDurationMs))
-        {
-            EasingFunction = SmoothScrollEasing,
-        };
-        scrollViewer.BeginAnimation(ScrollViewerBehavior.VerticalOffsetProperty, animation);
-        e.Handled = true;
-    }
-
-    private void FavoritesListBox_OnRightClick(object sender, MouseButtonEventArgs e)
-    {
-        ShowListItemContextMenu(FavoritesListBox, e, LocalizationService.Get("Context.RemoveFavorite", "删除收藏"), item => _viewModel.RemoveFavoriteCommand.Execute(item));
-    }
-
-    private void HistoryListBox_OnRightClick(object sender, MouseButtonEventArgs e)
-    {
-        ShowListItemContextMenu(HistoryListBox, e, LocalizationService.Get("Context.RemoveHistory", "从历史中移除"), item => _viewModel.RemoveHistoryCommand.Execute(item));
-    }
-
-    private void ShowListItemContextMenu(
-        System.Windows.Controls.ListBox listBox,
-        MouseButtonEventArgs e,
-        string deleteHeader,
-        Action<ControlItemViewModel> deleteAction)
-    {
-        if (SelectItemFromRightClick(listBox, e) is not ControlItemViewModel item)
-        {
-            return;
-        }
-
-        var menu = new ContextMenu();
-        var openItem = new MenuItem { Header = LocalizationService.Get("Context.Open", "打开") };
-        openItem.Click += (_, _) => _viewModel.OpenItemCommand.Execute(item);
-        menu.Items.Add(openItem);
-
-        var copyItem = new MenuItem { Header = LocalizationService.Get("Context.CopyLink", "复制链接") };
-        copyItem.Click += (_, _) =>
-        {
-            try
-            {
-                System.Windows.Clipboard.SetText(item.Url);
-            }
-            catch (Exception ex)
-            {
-                // 剪贴板可能被其它进程短暂锁定；失败仅记日志，不让异常走到全局未处理弹框
-                FileLogger.LogException(ex, "Copy link to clipboard");
-            }
-        };
-        menu.Items.Add(copyItem);
-        menu.Items.Add(new Separator());
-
-        var deleteItem = new MenuItem { Header = deleteHeader };
-        deleteItem.Click += (_, _) => deleteAction(item);
-        menu.Items.Add(deleteItem);
-        menu.IsOpen = true;
-    }
-
-    private void ListBox_OnKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
-    {
-        if (sender is not System.Windows.Controls.ListBox listBox ||
-            listBox.SelectedItem is not ControlItemViewModel item)
-        {
-            return;
-        }
-
-        if (e.Key == Key.Enter)
-        {
-            _viewModel.OpenItemCommand.Execute(item);
-            e.Handled = true;
-            return;
-        }
-
-        if (e.Key == Key.Delete)
-        {
-            if (ReferenceEquals(listBox, FavoritesListBox))
-            {
-                _viewModel.RemoveFavoriteCommand.Execute(item);
-            }
-            else if (ReferenceEquals(listBox, HistoryListBox))
-            {
-                _viewModel.RemoveHistoryCommand.Execute(item);
-            }
-
-            e.Handled = true;
-        }
-    }
-
-    private static object? SelectItemFromRightClick(System.Windows.Controls.ListBox listBox, MouseButtonEventArgs e)
-    {
-        var element = e.OriginalSource as DependencyObject;
-        while (element is not null && element is not ListBoxItem)
-        {
-            element = VisualTreeHelper.GetParent(element);
-        }
-
-        if (element is not ListBoxItem listBoxItem)
-        {
-            return null;
-        }
-
-        listBoxItem.IsSelected = true;
-        e.Handled = true;
-        return listBox.ItemContainerGenerator.ItemFromContainer(listBoxItem);
-    }
-
-    private void HistoryListBox_OnMouseDoubleClick(object sender, MouseButtonEventArgs e)
-    {
-        if (HistoryListBox.SelectedItem is ControlItemViewModel item)
-        {
-            _viewModel.OpenItemCommand.Execute(item);
-        }
-    }
-
-    private void FavoritesListBox_OnMouseDoubleClick(object sender, MouseButtonEventArgs e)
-    {
-        if (FavoritesListBox.SelectedItem is ControlItemViewModel item)
-        {
-            _viewModel.OpenItemCommand.Execute(item);
-        }
-    }
-
     private void ControlWindow_OnLoaded(object sender, RoutedEventArgs e)
     {
         // try/finally：恢复边界抛异常（持久化数据损坏等）时标志不能卡在 true，
@@ -695,8 +630,8 @@ public partial class ControlWindow : Window
 
     private void ControlWindow_OnLocationOrSizeChanged(object? sender, EventArgs e)
     {
-        // Popup 不跟随窗口移动，避免候选悬空在原位置
-        _viewModel.CloseAddressSuggestions();
+        // Popup 不跟随窗口移动
+        AddressActionsPopup.IsOpen = false;
 
         if (!IsLoaded || WindowState != WindowState.Normal)
         {
@@ -762,8 +697,8 @@ public partial class ControlWindow : Window
             return;
         }
 
-        // 点在地址栏联想下拉里：Popup 内容的路由事件也会经过窗口，这里清焦点会先关掉下拉、吞掉这次点击
-        if (AddressSuggestionsPopup.IsOpen && IsDescendantOf(clicked, AddressSuggestionsPopup.Child))
+        // 点在地址栏下面那排按钮上：Popup 内容的路由事件也会经过窗口，这里清焦点会先收起它、吞掉这次点击
+        if (AddressActionsPopup.IsOpen && IsDescendantOf(clicked, AddressActionsPopup.Child))
         {
             return;
         }
@@ -846,7 +781,7 @@ public partial class ControlWindow : Window
     }
 
     /// <summary>
-    /// 将 ViewModel 中的当前页 URL 推到地址栏，模拟普通浏览器地址栏随导航更新。
+    /// 将 ViewModel 中的当前页 URL 推到地址栏，模拟普通浏览器地址栏随导航更新；地址栏里的关键词没了，列表也恢复完整。
     /// 用户正在地址栏输入时不覆盖（除非 <paramref name="force"/>）。
     /// </summary>
     private void SyncAddressBarFromViewModel(bool force = false)
@@ -857,6 +792,7 @@ public partial class ControlWindow : Window
         }
 
         SetAddressText(_viewModel.CurrentAddress);
+        _viewModel.ClearSearch();
     }
 
     /// <summary>
@@ -876,79 +812,99 @@ public partial class ControlWindow : Window
 
     private void AddressBarTextBox_OnTextChanged(object sender, TextChangedEventArgs e)
     {
-        // 只响应用户输入：无焦点时的导航同步、打开候选后的程序回填都跳过
-        if (_suppressAddressSuggestions || !AddressBarTextBox.IsKeyboardFocusWithin)
+        // 只响应用户输入，导航时的程序回填不筛选
+        if (AddressBarTextBox.IsKeyboardFocusWithin)
+        {
+            AddressActionsPopup.IsOpen = false;
+            _viewModel.SearchFromAddressBar(AddressBarTextBox.Text);
+        }
+    }
+
+    /// <summary>点地址栏时在下面显示一排按钮；正在用它筛选列表时不显示，免得挡住结果。</summary>
+    private void AddressBarTextBox_OnClick(object sender, MouseButtonEventArgs e) => ShowAddressActions();
+
+    private void ShowAddressActions()
+    {
+        if (_viewModel.SearchText.Length == 0)
+        {
+            AddressActionsPopup.IsOpen = true;
+        }
+    }
+
+    private void AddressBarTextBox_OnLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) =>
+        AddressActionsPopup.IsOpen = false;
+
+    private void OpenVideoButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        ClearInputFocus();
+        var patterns = string.Join(";", LocalVideo.Extensions.Select(extension => "*" + extension));
+        var dialog = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = LocalizationService.Get("LocalVideo.OpenDialogTitle"),
+            Filter = $"{LocalizationService.Get("LocalVideo.FileFilter")} ({patterns})|{patterns}",
+            CheckFileExists = true,
+        };
+
+        // 正开着一个分组：选中的（可多选）加进分组，不打开
+        var group = _viewModel.IsGroupsPage ? _viewModel.Groups.Current : null;
+        dialog.Multiselect = group is not null;
+        if (dialog.ShowDialog(this) != true)
         {
             return;
         }
 
-        _viewModel.UpdateAddressSuggestions(AddressBarTextBox.Text);
-    }
-
-    private void AddressBarTextBox_OnLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
-    {
-        _viewModel.CloseAddressSuggestions();
-    }
-
-    private void AddressSuggestionsList_OnPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
-    {
-        var dataContext = (e.OriginalSource as FrameworkElement)?.DataContext
-                          ?? (e.OriginalSource as FrameworkContentElement)?.DataContext;
-        if (dataContext is AddressSuggestion suggestion)
+        if (group is not null)
         {
-            e.Handled = true;
-            OpenAddressSuggestion(suggestion);
+            _viewModel.Groups.Add(group, dialog.FileNames.Select(path => (path, string.Empty)));
+        }
+        else
+        {
+            _viewModel.NavigateCommand.Execute(dialog.FileName);
         }
     }
 
-    /// <summary>联想下拉打开时的按键；返回 true 表示已处理。输入法组字（ImeProcessed）不会走到这些分支。</summary>
-    private bool HandleAddressSuggestionKey(Key key)
+    private void OpenFolderButton_OnClick(object sender, RoutedEventArgs e)
     {
-        var count = AddressSuggestionsList.Items.Count;
-        switch (key)
+        ClearInputFocus();
+        if (PickFolder(LocalizationService.Get("Groups.OpenFolderTitle"), string.Empty) is { } folder)
         {
-            case Key.Down when count > 0:
-                AddressSuggestionsList.SelectedIndex = AddressSuggestionsList.SelectedIndex + 1 >= count
-                    ? 0
-                    : AddressSuggestionsList.SelectedIndex + 1;
-                return true;
-            case Key.Up when count > 0:
-                // 从输入框向上进入末项；在首项再按 ↑ 回到「未选中」，Enter 即按输入内容跳转
-                AddressSuggestionsList.SelectedIndex = AddressSuggestionsList.SelectedIndex < 0
-                    ? count - 1
-                    : AddressSuggestionsList.SelectedIndex - 1;
-                return true;
-            case Key.Enter when AddressSuggestionsList.SelectedItem is AddressSuggestion suggestion:
-                OpenAddressSuggestion(suggestion);
-                return true;
-            case Key.Enter:
-            case Key.Tab:
-                // 未选候选：交给地址栏原有的回车跳转 / Tab 导航
-                _viewModel.CloseAddressSuggestions();
-                return false;
-            case Key.Escape:
-                _viewModel.CloseAddressSuggestions();
-                return true;
-            default:
-                return false;
+            _ = _viewModel.OpenFolderAsync(folder);
         }
     }
 
-    private void OpenAddressSuggestion(AddressSuggestion suggestion)
+    private void AddToGroupButton_OnClick(object sender, RoutedEventArgs e)
     {
-        // 回填所选网址并全选（与浏览器地址栏一致），回填本身不触发联想
-        _suppressAddressSuggestions = true;
+        ClearInputFocus();
+        if (_viewModel.CurrentAddress.Length > 0)
+        {
+            ShowAddToGroupMenu([(_viewModel.CurrentAddress, _browser.CurrentTitle)], AddressBarTextBox);
+        }
+    }
+
+    private void DownloadVideoButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        ClearInputFocus();
+        _viewModel.DownloadCurrentVideo();
+    }
+
+    private void CopyAddressButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        ClearInputFocus();
+        if (_viewModel.CurrentAddress.Length == 0)
+        {
+            return;
+        }
+
         try
         {
-            SetAddressText(suggestion.Url);
+            Clipboard.SetText(_viewModel.CurrentAddress);
+            _viewModel.ShowNotice(LocalizationService.Get("Toast.AddressCopied"), StatusLevel.Success);
         }
-        finally
+        catch (Exception ex)
         {
-            _suppressAddressSuggestions = false;
+            // 剪贴板可能被其它进程短暂锁定
+            FileLogger.LogException(ex, "Copy address to clipboard");
         }
-
-        AddressBarTextBox.SelectAll();
-        _viewModel.OpenAddressSuggestion(suggestion);
     }
 
     protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
@@ -979,22 +935,26 @@ public partial class ControlWindow : Window
             e.Handled = true;
             AddressBarTextBox.Focus();
             AddressBarTextBox.SelectAll();
+            ShowAddressActions();
             return;
         }
 
-        // 联想下拉打开时：↑↓ 选择、Enter 打开所选、Esc 先关下拉（再按一次才恢复地址）
-        if (_viewModel.IsAddressSuggestionsOpen &&
-            AddressBarTextBox.IsKeyboardFocusWithin &&
-            HandleAddressSuggestionKey(e.Key))
+        // 地址栏回车：打开网址或去 B 站搜索；先离开输入框，地址才会随导航更新（输入法组字时的回车是 ImeProcessed，不会走到这里）
+        if (e.Key == Key.Enter && AddressBarTextBox.IsKeyboardFocusWithin)
         {
             e.Handled = true;
+            var input = AddressBarTextBox.Text;
+            ClearInputFocus();
+            _viewModel.ClearSearch();
+            _viewModel.NavigateFromAddressBarCommand.Execute(input);
             return;
         }
 
-        // 地址栏按 Esc：放弃编辑，恢复当前页网址（浏览器惯例）
+        // 地址栏按 Esc：放弃编辑，恢复当前页网址和完整列表（浏览器惯例）
         if (e.Key == Key.Escape && AddressBarTextBox.IsKeyboardFocusWithin)
         {
             e.Handled = true;
+            AddressActionsPopup.IsOpen = false;
             SyncAddressBarFromViewModel(force: true);
             AddressBarTextBox.SelectAll();
             return;

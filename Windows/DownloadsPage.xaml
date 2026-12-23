@@ -1,0 +1,251 @@
+<UserControl x:Class="GenshinBrowser.Windows.DownloadsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="clr-namespace:GenshinBrowser.Models"
+             xmlns:viewModels="clr-namespace:GenshinBrowser.ViewModels"
+             xmlns:services="clr-namespace:GenshinBrowser.Services"
+             xmlns:local="clr-namespace:GenshinBrowser.Windows">
+  <UserControl.Resources>
+    <services:BoolToVisibilityConverter x:Key="BoolToVisibility"/>
+
+    <!-- 清晰度、编码的一项 -->
+    <DataTemplate x:Key="OptionTemplate" DataType="{x:Type viewModels:VideoOption}">
+      <Button Style="{StaticResource SegmentedItem}" Command="{Binding SelectCommand}" Tag="{Binding IsSelected}" Content="{Binding Text}"/>
+    </DataTemplate>
+
+    <!-- 一个任务：名字和按钮、进度条、状态，出错时的原因，展开的日志 -->
+    <DataTemplate x:Key="DownloadItemTemplate" DataType="{x:Type models:DownloadItem}">
+      <Border BorderBrush="{DynamicResource ListDivider}" BorderThickness="0,1,0,0" Padding="0,11,0,12">
+        <StackPanel>
+          <DockPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,0,0" VerticalAlignment="Center">
+              <Button Style="{StaticResource SmallButton}" Margin="6,0,0,0"
+                      Command="{Binding DataContext.OpenDownloadFileCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                      CommandParameter="{Binding}" Content="{Binding OpenButtonText}"
+                      Visibility="{Binding CanOpen, Converter={StaticResource BoolToVisibility}}"/>
+              <Button Style="{StaticResource SmallButton}" Width="32" Padding="0" Margin="6,0,0,0"
+                      Command="{Binding DataContext.OpenDownloadFolderCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                      CommandParameter="{Binding}" ToolTip="{DynamicResource Downloads.OpenFolder}"
+                      Visibility="{Binding CanOpenInFolder, Converter={StaticResource BoolToVisibility}}"
+                      AutomationProperties.Name="{DynamicResource Downloads.OpenFolder}">
+                <TextBlock Style="{StaticResource Mdl2IconText}" Text="&#xE838;" FontSize="13"/>
+              </Button>
+              <Button Style="{StaticResource SmallButton}" Margin="6,0,0,0"
+                      Command="{Binding DataContext.ToggleDownloadLogCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                      CommandParameter="{Binding}" Content="{Binding LogButtonText}"
+                      Visibility="{Binding HasLog, Converter={StaticResource BoolToVisibility}}"/>
+              <Button Style="{StaticResource SmallButton}" Margin="6,0,0,0"
+                      Command="{Binding DataContext.RetryDownloadCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                      CommandParameter="{Binding}" Content="{DynamicResource Downloads.Retry}"
+                      Visibility="{Binding CanRetry, Converter={StaticResource BoolToVisibility}}"/>
+              <Button Style="{StaticResource SmallButton}" Margin="6,0,0,0"
+                      Command="{Binding DataContext.CancelDownloadCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                      CommandParameter="{Binding}" Content="{DynamicResource Dialog.Cancel}"
+                      Visibility="{Binding CanCancel, Converter={StaticResource BoolToVisibility}}"/>
+            </StackPanel>
+            <TextBlock Text="{Binding FileName}" FontSize="13" FontWeight="Medium" TextTrimming="CharacterEllipsis"
+                       Foreground="{DynamicResource TextPrimary}" ToolTip="{Binding FileName}" VerticalAlignment="Center"/>
+          </DockPanel>
+          <ProgressBar Style="{StaticResource ModernProgressBar}" Height="4" Margin="0,8,0,0"
+                       Value="{Binding Progress, Mode=OneWay}" IsIndeterminate="{Binding IsProgressUnknown, Mode=OneWay}"
+                       Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}"/>
+          <DockPanel Margin="0,5,0,0">
+            <TextBlock DockPanel.Dock="Right" Text="{Binding SpeedText}" FontSize="12" Margin="12,0,0,0" Foreground="{DynamicResource TextTertiary}"/>
+            <TextBlock Text="{Binding StatusText}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextTertiary}"/>
+          </DockPanel>
+          <TextBlock Text="{Binding ErrorText}" FontSize="12" Margin="0,5,0,0" TextWrapping="Wrap" Foreground="{DynamicResource AccentDanger}"
+                     Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}"/>
+          <local:LogView Text="{Binding LogText}" Margin="0,8,0,0" Visibility="{Binding IsLogOpen, Converter={StaticResource BoolToVisibility}}"/>
+        </StackPanel>
+      </Border>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
+      <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" VerticalAlignment="Center"
+              Command="{Binding ClearFinishedDownloadsCommand}"
+              Content="{DynamicResource Downloads.ClearFinished}" ToolTip="{DynamicResource Downloads.ClearFinishedTooltip}"/>
+      <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" VerticalAlignment="Center" Margin="0,0,6,0"
+              Click="CancelAllButton_OnClick" Content="{DynamicResource Downloads.CancelAll}"
+              Visibility="{Binding CanCancelAllDownloads, Converter={StaticResource BoolToVisibility}}"/>
+      <TextBlock Style="{StaticResource PageTitle}" Text="{DynamicResource Page.Downloads}"/>
+    </DockPanel>
+    <Grid>
+      <!-- 右、下各留 2px 给外扩的键盘焦点框，否则被滚动区裁掉 -->
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,0,2,2">
+          <!-- 「下载视频」面板，一次只显示一步 -->
+          <StackPanel x:Name="VideoPanel" DataContext="{Binding Video}" Margin="0,2,0,18"
+                      Visibility="{Binding IsOpen, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{Binding HeaderText}" ToolTip="{Binding HeaderTooltip}" FontSize="14" FontWeight="Medium" TextWrapping="Wrap" MaxHeight="40" TextTrimming="CharacterEllipsis"
+                       Margin="0,0,0,8" Foreground="{DynamicResource TextPrimary}"/>
+
+            <!-- 还没有组件 -->
+            <StackPanel Visibility="{Binding IsNeedTools, Converter={StaticResource BoolToVisibility}}">
+              <TextBlock Text="{Binding NeedToolsText}" FontSize="13" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}"/>
+              <WrapPanel Margin="0,12,0,0">
+                <Button Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0" Margin="0,0,8,6" Command="{Binding InstallCommand}"
+                        Content="{DynamicResource VideoDownload.Install}"/>
+                <Button Style="{StaticResource SmallButton}" Height="30" Margin="0,0,8,6" Click="UseToolsFolderButton_OnClick"
+                        Content="{DynamicResource VideoTools.UseFolder}"/>
+                <Button Style="{StaticResource SmallButton}" Height="30" Margin="0,0,0,6" Command="{Binding CloseCommand}" Content="{DynamicResource Dialog.Cancel}"/>
+              </WrapPanel>
+            </StackPanel>
+
+            <!-- YouTube：要不要装 deno -->
+            <StackPanel Visibility="{Binding IsAskDeno, Converter={StaticResource BoolToVisibility}}">
+              <TextBlock Text="{DynamicResource VideoDownload.AskDeno}" FontSize="13" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondary}"/>
+              <WrapPanel Margin="0,12,0,0">
+                <Button Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0" Margin="0,0,8,6" Command="{Binding InstallCommand}"
+                        Content="{DynamicResource VideoTools.Install}"/>
+                <Button Style="{StaticResource SmallButton}" Height="30" Margin="0,0,8,6" Command="{Binding SkipDenoCommand}" Content="{DynamicResource VideoDownload.SkipDeno}"/>
+                <Button Style="{StaticResource SmallButton}" Height="30" Margin="0,0,0,6" Command="{Binding CloseCommand}" Content="{DynamicResource Dialog.Cancel}"/>
+              </WrapPanel>
+            </StackPanel>
+
+            <!-- 正在下载组件、正在解析 -->
+            <StackPanel Visibility="{Binding IsWorking, Converter={StaticResource BoolToVisibility}}">
+              <ProgressBar Style="{StaticResource ModernProgressBar}" Height="4"
+                           Value="{Binding WorkProgress, Mode=OneWay}" IsIndeterminate="{Binding IsWorkProgressUnknown, Mode=OneWay}"/>
+              <DockPanel Margin="0,8,0,0">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                  <Button Style="{StaticResource SmallButton}" Command="{Binding ToggleLogCommand}" Content="{Binding LogButtonText}"
+                          Visibility="{Binding CanToggleLog, Converter={StaticResource BoolToVisibility}}"/>
+                  <Button Style="{StaticResource SmallButton}" Margin="6,0,0,0" Command="{Binding CloseCommand}" Content="{DynamicResource Dialog.Cancel}"/>
+                </StackPanel>
+                <TextBlock Text="{Binding WorkText}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextTertiary}"/>
+              </DockPanel>
+            </StackPanel>
+
+            <!-- 出错 -->
+            <StackPanel Visibility="{Binding IsFailed, Converter={StaticResource BoolToVisibility}}">
+              <TextBlock Text="{Binding ErrorText}" FontSize="13" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource AccentDanger}"/>
+              <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                <Button Style="{StaticResource SmallButton}" Command="{Binding ToggleLogCommand}" Content="{Binding LogButtonText}"/>
+                <Button Style="{StaticResource SmallButton}" Margin="6,0,0,0" Command="{Binding CloseCommand}" Content="{DynamicResource Dialog.Cancel}"/>
+                <Button Style="{StaticResource SmallButton}" Margin="6,0,0,0" Command="{Binding RetryCommand}" Content="{DynamicResource Downloads.Retry}"/>
+              </StackPanel>
+            </StackPanel>
+
+            <!-- 选清晰度和位置 -->
+            <StackPanel Visibility="{Binding IsChoosing, Converter={StaticResource BoolToVisibility}}">
+              <!-- 分 P 视频：只下这一 P、全部、挑选 -->
+              <StackPanel Visibility="{Binding HasParts, Converter={StaticResource BoolToVisibility}}">
+                <HeaderedContentControl Style="{StaticResource SettingRowFirst}" Header="{DynamicResource VideoDownload.Parts}">
+                  <Border Style="{StaticResource SegmentedTrack}">
+                    <ItemsControl ItemsSource="{Binding PartOptions}" ItemTemplate="{StaticResource OptionTemplate}" Focusable="False">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                  </Border>
+                </HeaderedContentControl>
+                <StackPanel Margin="0,0,0,8" Visibility="{Binding IsPickingParts, Converter={StaticResource BoolToVisibility}}">
+                  <DockPanel Margin="0,0,0,6">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Margin="6,0,0,0" Command="{Binding SelectNoPartsCommand}" Content="{DynamicResource VideoDownload.SelectNone}"/>
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Command="{Binding SelectAllPartsCommand}" Content="{DynamicResource VideoDownload.SelectAll}"/>
+                    <TextBlock Text="{Binding PartsSelectedText}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextTertiary}"/>
+                  </DockPanel>
+                  <!-- 点一下选中、再点取消，Shift 选一段。选中状态绑在每一项上，所以不能用虚拟化 -->
+                  <ListBox x:Name="PartList" Style="{StaticResource ModernListBox}" Background="Transparent" MaxHeight="230" SelectionMode="Multiple"
+                           VirtualizingPanel.IsVirtualizing="False" ItemsSource="{Binding Parts}" PreviewMouseLeftButtonDown="PartList_OnClick"
+                           PreviewMouseWheel="PartList_OnMouseWheel">
+                    <ListBox.ItemContainerStyle>
+                      <Style TargetType="ListBoxItem" BasedOn="{StaticResource ModernListBoxItem}">
+                        <Setter Property="Padding" Value="10,6"/>
+                        <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/>
+                      </Style>
+                    </ListBox.ItemContainerStyle>
+                    <ListBox.ItemTemplate>
+                      <DataTemplate>
+                        <DockPanel Background="Transparent">
+                          <TextBlock DockPanel.Dock="Right" Text="{Binding SideText}" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextTertiary}"/>
+                          <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" FontSize="13" TextTrimming="CharacterEllipsis"
+                                     Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                        </DockPanel>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </StackPanel>
+                <Border BorderBrush="{DynamicResource ListDivider}" BorderThickness="0,1,0,0"/>
+              </StackPanel>
+              <Grid MinHeight="42">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{DynamicResource VideoDownload.Quality}" FontSize="13" Margin="0,0,16,0" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}"/>
+                <!-- 档位多、窗口窄时换行 -->
+                <Border Grid.Column="1" Style="{StaticResource SegmentedTrack}" HorizontalAlignment="Right" Margin="0,5">
+                  <ItemsControl ItemsSource="{Binding Qualities}" ItemTemplate="{StaticResource OptionTemplate}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel/>
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                  </ItemsControl>
+                </Border>
+              </Grid>
+              <HeaderedContentControl Style="{StaticResource SettingRow}" Header="{DynamicResource VideoDownload.Codec}"
+                                      ToolTip="{DynamicResource VideoDownload.CodecTooltip}"
+                                      Visibility="{Binding HasCodecs, Converter={StaticResource BoolToVisibility}}">
+                <Border Style="{StaticResource SegmentedTrack}">
+                  <ItemsControl ItemsSource="{Binding Codecs}" ItemTemplate="{StaticResource OptionTemplate}" Focusable="False">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal"/>
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                  </ItemsControl>
+                </Border>
+              </HeaderedContentControl>
+              <HeaderedContentControl Style="{StaticResource SettingRow}" Header="{DynamicResource VideoDownload.Size}"
+                                      Visibility="{Binding IsSingle, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Text="{Binding ChoiceSizeText}" Foreground="{DynamicResource TextSecondary}"/>
+              </HeaderedContentControl>
+              <HeaderedContentControl Style="{StaticResource SettingRow}" Header="{DynamicResource VideoDownload.UseLogin}"
+                                      ToolTip="{DynamicResource VideoDownload.UseLoginTooltip}">
+                <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding UseLogin}"
+                          AutomationProperties.Name="{DynamicResource VideoDownload.UseLogin}"/>
+              </HeaderedContentControl>
+              <HeaderedContentControl Style="{StaticResource SettingRow}">
+                <HeaderedContentControl.Header>
+                  <StackPanel Margin="0,6">
+                    <TextBlock Text="{DynamicResource VideoDownload.Target}"/>
+                    <TextBlock Text="{Binding TargetFolder}" ToolTip="{Binding TargetFolder}" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextTertiary}"/>
+                  </StackPanel>
+                </HeaderedContentControl.Header>
+                <Button x:Name="TargetButton" Style="{StaticResource SmallButton}" Height="30" MaxWidth="200" Click="TargetButton_OnClick">
+                  <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Style="{StaticResource Mdl2IconText}" Text="&#xE70D;" Margin="6,1,0,0" FontSize="9"/>
+                    <TextBlock Text="{Binding TargetText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                  </DockPanel>
+                </Button>
+              </HeaderedContentControl>
+              <TextBlock Text="{Binding BatchNote}" FontSize="12" LineHeight="18" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource TextTertiary}"
+                         Visibility="{Binding HasBatchNote, Converter={StaticResource BoolToVisibility}}"/>
+              <DockPanel Margin="0,10,0,0" LastChildFill="False">
+                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Height="30" Padding="14,0" Margin="8,0,0,0"
+                        Command="{Binding StartCommand}" Content="{Binding StartText}"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Height="30" Margin="6,0,0,0"
+                        Command="{Binding CloseCommand}" Content="{DynamicResource Dialog.Cancel}"/>
+                <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Height="30" Command="{Binding ToggleLogCommand}" Content="{Binding LogButtonText}"
+                        Visibility="{Binding CanToggleLog, Converter={StaticResource BoolToVisibility}}"/>
+              </DockPanel>
+            </StackPanel>
+
+            <local:LogView Text="{Binding LogText}" Margin="0,8,0,0" Visibility="{Binding IsLogOpen, Converter={StaticResource BoolToVisibility}}"/>
+          </StackPanel>
+
+          <ItemsControl ItemsSource="{Binding Downloads}" ItemTemplate="{StaticResource DownloadItemTemplate}" Focusable="False"/>
+        </StackPanel>
+      </ScrollViewer>
+      <TextBlock Style="{StaticResource PageEmptyText}" Text="{Binding DownloadsEmptyText}"
+                 Visibility="{Binding ShowDownloadsEmptyText, Converter={StaticResource BoolToVisibility}}"/>
+    </Grid>
+  </DockPanel>
+</UserControl>

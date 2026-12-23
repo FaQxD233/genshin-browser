@@ -27,6 +27,8 @@
   <ItemGroup>
     <!-- 主窗自绘标题栏左侧的小图标（WPF SDK 不会默认把图片收进 Resource） -->
     <Resource Include="Resources\AppIcon\keqing-head.png" />
+    <!-- 本地视频播放页 -->
+    <EmbeddedResource Include="Resources\Player\player.html" LogicalName="GenshinBrowser.Player.html" />
   </ItemGroup>
 
   <!-- Keep .NET/WPF self-contained while removing unused WinForms and dump assets. -->

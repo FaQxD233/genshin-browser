@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using GenshinBrowser.Models;
+using GenshinBrowser.Services;
 using System.Windows;
 using System.Windows.Input;
 
@@ -76,6 +77,27 @@ public interface IControlBrowser
 
     IReadOnlyList<FavoriteEntry> FavoriteEntries { get; }
 
+    /// <summary>分组；增删改直接用它的方法，变化时发 <see cref="GroupsService.Changed"/>。</summary>
+    GroupsService Groups { get; }
+
+    /// <summary>视频下载用的组件（yt-dlp、ffmpeg、deno）。</summary>
+    VideoToolService VideoTools { get; }
+
+    /// <summary>用 yt-dlp 解析、下载视频。</summary>
+    VideoDownloadService VideoDownloads { get; }
+
+    /// <summary>视频下载的设置；换成新的一份即保存。</summary>
+    VideoDownloadSettings VideoDownloadSettings { get; set; }
+
+    /// <summary>当前页的标题；还没有时为空。</summary>
+    string CurrentTitle { get; }
+
+    /// <summary>打开分组里的一条；是本地视频时放完接着放分组里的下一个。</summary>
+    void OpenGroupEntry(string groupId, string url);
+
+    /// <summary>从头连续播放一个分组里的本地视频；没有能放的返回 false。</summary>
+    bool PlayGroup(string groupId);
+
     bool IsFavorite(string url);
 
     void ToggleWindowMode();
@@ -109,14 +131,14 @@ public interface IControlBrowser
     /// <summary>重启程序（更改数据目录后生效）。新进程启动失败时提示原因、不关闭。</summary>
     void RestartApplication();
 
-    /// <summary>导出配置（设置、收藏、浏览记录）到文件，返回写入的收藏 / 浏览记录条数。</summary>
-    Task<(int Favorites, int History)> ExportConfigAsync(string path);
+    /// <summary>导出配置（设置、收藏、浏览记录、分组）到文件，返回写入的收藏 / 浏览记录条数、分组个数。</summary>
+    Task<(int Favorites, int History, int Groups)> ExportConfigAsync(string path);
 
     /// <summary>导入配置里的窗口大小 / 位置与当前比较（位置不在任何屏幕内时只算大小）。</summary>
     ImportWindowBoundsDiff CompareImportedWindowBounds(AppSettings imported);
 
     /// <summary>
-    /// 导入已校验的配置：先备份当前配置再即时应用；<paramref name="mergeLists"/> 为 true 时收藏 / 浏览记录与现有合并，false 时替换；
+    /// 导入已校验的配置：先备份当前配置再即时应用；<paramref name="mergeLists"/> 为 true 时收藏 / 浏览记录 / 分组与现有合并，false 时替换；
     /// <paramref name="applyWindowBounds"/> 为 false 时窗口大小与位置保持现在的。
     /// </summary>
     Task ImportConfigAsync(ConfigBundle bundle, bool mergeLists, bool applyWindowBounds);

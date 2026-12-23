@@ -3,14 +3,14 @@ param(
     [string]$Runtime = "win-x64",
     [string]$Version = "0.0.0-local",
 
-    # Also produce the full package with the bundled WebView2 Fixed Version runtime (dist/<Runtime>-full);
-    # the version is pinned in webview2-fixed-runtime.json.
+    # Also produce the full package (dist/<Runtime>-full) with the bundled WebView2 Fixed Version runtime (pinned in
+    # webview2-fixed-runtime.json) and the video download tools yt-dlp and ffmpeg (see add-video-tools.ps1).
     [switch]$BundleWebView2,
 
     # Skip restore when CI has already restored (with TreatWarningsAsErrors).
     [switch]$NoRestore,
 
-    # Cache directory for the Fixed Version .cab (default in add-webview2-runtime.ps1); CI passes RUNNER_TEMP.
+    # Cache directory for the Fixed Version .cab and the video tools (defaults in the add-*.ps1 scripts); CI passes RUNNER_TEMP.
     [string]$WebView2CacheDirectory
 )
 
@@ -82,7 +82,7 @@ if ($LASTEXITCODE -ne 0) {
     throw "dotnet publish failed with exit code $LASTEXITCODE."
 }
 
-# The full package is a copy of the published app (taken before the Evergreen bootstrapper is added) plus the bundled runtime.
+# The full package is a copy of the published app (taken before the Evergreen bootstrapper is added) plus the bundled runtime and tools.
 if ($BundleWebView2) {
     Copy-Item -LiteralPath $outputPath -Destination $fullOutputPath -Recurse
     $runtimeArguments = @{ PackageDirectory = $fullOutputPath }
@@ -91,6 +91,7 @@ if ($BundleWebView2) {
     }
 
     & (Join-Path $PSScriptRoot "add-webview2-runtime.ps1") @runtimeArguments
+    & (Join-Path $PSScriptRoot "add-video-tools.ps1") @runtimeArguments
 }
 
 $bootstrapperUrl = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"

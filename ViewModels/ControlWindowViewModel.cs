@@ -18,23 +18,14 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
     private readonly DispatcherTimer _toastTimer;
     private readonly DispatcherTimer _relativeTimeTimer;
     private DateTime _lastRelativeRefreshDate = DateTime.Now.Date;
-    private readonly List<ControlItemViewModel> _allHistoryItems = new();
-    private readonly List<ControlItemViewModel> _allFavoriteItems = new();
-    // Sync 方法复用的临时集合，避免每次刷新都 new List/Dictionary（UI 线程独占，无需加锁）
-    private readonly List<ControlItemViewModel> _syncScratchList = new();
-    private readonly Dictionary<string, ControlItemViewModel> _syncScratchDict = new(StringComparer.OrdinalIgnoreCase);
-    // 单次扫描用：源端 URL 集合，配合 _syncScratchDict 一次完成 target 清理 + source 插入
-    private readonly HashSet<string> _syncScratchSet = new(StringComparer.OrdinalIgnoreCase);
-    // 搜索过滤复用缓冲：FilterItems 返回的 IReadOnlyList 在 SyncObservableCollection 内同步期间被消费，
-    // 同步返回后即可复用。避免每次搜索 Where(...).ToList() 分配新 List。
-    private readonly List<ControlItemViewModel> _filterBuffer = new();
     private string _statusMessage = LocalizationService.Get("Status.InitBrowser", "正在初始化浏览器...");
     private string _currentAddress = string.Empty;
     private string _favoriteToggleText = LocalizationService.Get("Fav.Add", "收藏当前页");
     private bool _isCurrentFavorite;
     private string _searchText = string.Empty;
+    private string _pendingQuery = string.Empty;
     private DispatcherTimer? _searchDebounceTimer;
-    private bool _isFavoritesTab = true;
+    private ControlPage _page = ControlPage.Favorites;
     private string _toastMessage = string.Empty;
     private StatusLevel _toastSeverity = StatusLevel.Info;
     private bool _isToastVisible;
@@ -42,7 +33,6 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
     private bool _canGoBack;
     private bool _canGoForward;
     private bool _isNavigating;
-    private bool _isAddressSuggestionsOpen;
 
     public ControlWindowViewModel(IControlBrowser browser)
     {
@@ -58,12 +48,23 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
         OpenItemCommand = new RelayCommand(NavigateToItem);
         RemoveFavoriteCommand = new AsyncRelayCommand(parameter => RemoveFavoriteAsync(parameter));
         RemoveHistoryCommand = new AsyncRelayCommand(parameter => RemoveHistoryAsync(parameter));
+        Favorites = new EntryListViewModel(
+            () => _browser.FavoriteEntries, "Page.Favorites", "Empty.Favorites", "Context.RemoveFavorite", OpenItemCommand, RemoveFavoriteCommand);
+        History = new EntryListViewModel(
+            () => _browser.HistoryEntries, "Page.History", "Empty.History", "Context.RemoveHistory", OpenItemCommand, RemoveHistoryCommand);
+        Groups = new GroupsViewModel(_browser, (message, level) => ShowToast(message, level));
+        Video = new VideoDownloadViewModel(_browser, (message, level) => ShowToast(message, level));
+        Video.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(VideoDownloadViewModel.IsOpen))
+            {
+                OnPropertyChanged(nameof(ShowDownloadsEmptyText));
+            }
+        };
+        ToggleDownloadLogCommand = new RelayCommand(parameter => ToggleDownloadLog(parameter));
         GoBackCommand = new RelayCommand(_browser.GoBack, () => _browser.CanGoBack);
         GoForwardCommand = new RelayCommand(_browser.GoForward, () => _browser.CanGoForward);
         _hotkeyRows = HotkeySlots.All.Select(slot => new HotkeyRowViewModel(this, slot)).ToArray();
-        ToggleSettingsCommand = new RelayCommand(ToggleSettings);
-        ToggleDownloadsCommand = new RelayCommand(ToggleDownloads);
-        ToggleKeyBindingsCommand = new RelayCommand(ToggleKeyBindings);
         ToggleTouchModeCommand = new RelayCommand(() => SetToggle(
             _browser.TouchMode,
             !_browser.TouchMode,
@@ -118,9 +119,14 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
         RefreshFromBrowser(BrowserStateChangeKind.All);
     }
 
-    public ObservableCollection<ControlItemViewModel> HistoryItems { get; } = new();
+    public EntryListViewModel Favorites { get; }
 
-    public ObservableCollection<ControlItemViewModel> FavoriteItems { get; } = new();
+    public EntryListViewModel History { get; }
+
+    public GroupsViewModel Groups { get; }
+
+    /// <summary>下载页上面的「下载视频」面板，和设置里的「下载组件」。</summary>
+    public VideoDownloadViewModel Video { get; }
 
     public RelayCommand GoBackCommand { get; }
 
@@ -143,12 +149,6 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
     public AsyncRelayCommand ToggleFavoriteCommand { get; }
 
     public RelayCommand OpenItemCommand { get; }
-
-    public RelayCommand ToggleSettingsCommand { get; }
-
-    public RelayCommand ToggleDownloadsCommand { get; }
-
-    public RelayCommand ToggleKeyBindingsCommand { get; }
 
     public AsyncRelayCommand RemoveFavoriteCommand { get; }
 
@@ -192,6 +192,8 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
     public RelayCommand OpenDownloadFolderCommand { get; }
 
     public RelayCommand ClearFinishedDownloadsCommand { get; }
+
+    public RelayCommand ToggleDownloadLogCommand { get; }
 
     public RelayCommand SetThemeDarkCommand { get; }
 
@@ -266,15 +268,6 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
         private set => SetProperty(ref _currentAddress, value);
     }
 
-    /// <summary>地址栏联想候选（收藏 / 历史），由视图在用户输入时刷新。</summary>
-    public ObservableCollection<AddressSuggestion> AddressSuggestions { get; } = new();
-
-    public bool IsAddressSuggestionsOpen
-    {
-        get => _isAddressSuggestionsOpen;
-        private set => SetProperty(ref _isAddressSuggestionsOpen, value);
-    }
-
     public string FavoriteToggleText
     {
         get => _favoriteToggleText;
@@ -305,33 +298,103 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
         private set => SetProperty(ref _isNavigating, value);
     }
 
-    /// <summary>
-    /// 合并后的全局搜索文本，根据当前 Tab 搜索收藏或历史。
-    /// </summary>
+    /// <summary>侧栏当前页。切到列表页时从源同步一次：隐藏期间的变更没有跟着刷新。</summary>
+    public ControlPage Page
+    {
+        get => _page;
+        set
+        {
+            var previous = _page;
+            if (!SetProperty(ref _page, value))
+            {
+                return;
+            }
+
+            if (previous == ControlPage.Keys)
+            {
+                // 录制中离开按键页：看不到键帽了，不能继续挂起热键等按键
+                CancelActiveRecording();
+            }
+
+            VisibleList?.Refresh();
+            Groups.SetVisible(IsGroupsPage);
+            if (IsDownloadsPage)
+            {
+                Video.CheckForUpdateDaily();
+            }
+
+            OnPropertyChanged(nameof(IsFavoritesPage));
+            OnPropertyChanged(nameof(IsHistoryPage));
+            OnPropertyChanged(nameof(IsGroupsPage));
+            OnPropertyChanged(nameof(IsDownloadsPage));
+            OnPropertyChanged(nameof(IsKeysPage));
+            OnPropertyChanged(nameof(IsSettingsPage));
+        }
+    }
+
+    // 侧栏单选按钮的双向绑定：只响应选中，取消选中由另一个按钮的选中带来
+    public bool IsFavoritesPage { get => IsPage(ControlPage.Favorites); set => SelectPage(ControlPage.Favorites, value); }
+
+    public bool IsHistoryPage { get => IsPage(ControlPage.History); set => SelectPage(ControlPage.History, value); }
+
+    public bool IsGroupsPage { get => IsPage(ControlPage.Groups); set => SelectPage(ControlPage.Groups, value); }
+
+    public bool IsDownloadsPage { get => IsPage(ControlPage.Downloads); set => SelectPage(ControlPage.Downloads, value); }
+
+    public bool IsKeysPage { get => IsPage(ControlPage.Keys); set => SelectPage(ControlPage.Keys, value); }
+
+    public bool IsSettingsPage { get => IsPage(ControlPage.Settings); set => SelectPage(ControlPage.Settings, value); }
+
+    private bool IsPage(ControlPage page) => _page == page;
+
+    private void SelectPage(ControlPage page, bool selected)
+    {
+        if (selected)
+        {
+            Page = page;
+        }
+    }
+
+    private EntryListViewModel? VisibleList => _page switch
+    {
+        ControlPage.Favorites => Favorites,
+        ControlPage.History => History,
+        _ => null,
+    };
+
+    /// <summary>筛选列表用的关键词（来自地址栏），空 = 不筛选。</summary>
     public string SearchText
     {
         get => _searchText;
-        set
+        private set
         {
-            var wasEmpty = string.IsNullOrEmpty(_searchText);
-            if (SetProperty(ref _searchText, NormalizeSearch(value)))
+            if (SetProperty(ref _searchText, value))
             {
-                // 仅在跨空/非空边界时通知 EmptyText（决定显示"无数据"还是"无匹配"），
-                // 避免每次按键都触发 getter 调 LocalizationService.Get 资源查找
-                var isEmpty = string.IsNullOrEmpty(_searchText);
-                if (wasEmpty != isEmpty)
-                {
-                    OnPropertyChanged(nameof(FavoritesEmptyText));
-                    OnPropertyChanged(nameof(HistoryEmptyText));
-                }
-                // 列表过滤防抖，避免每敲一键做 O(n) 全量 diff
-                ScheduleSearchFilter();
+                OnPropertyChanged(nameof(SearchHint));
+                OnPropertyChanged(nameof(HasSearchHint));
             }
         }
     }
 
-    private void ScheduleSearchFilter()
+    /// <summary>筛选时列表下面的提示：回车会去 B 站搜索。输入的是网址（如 bilibili.com）时回车是打开它，不提示。</summary>
+    public string SearchHint => HasSearchHint ? LocalizationService.Format("Search.EnterHint", _searchText) : string.Empty;
+
+    public bool HasSearchHint => _searchText.Length > 0 && NavigationTarget.IsSearch(_searchText);
+
+    /// <summary>
+    /// 用户在地址栏输入时按关键词筛选收藏、历史和分组（停手后才筛，避免每敲一键都全量比对）；清空或变回网址时立即恢复完整列表。
+    /// 当前页不是列表时先切到收藏页。
+    /// </summary>
+    public void SearchFromAddressBar(string? input)
     {
+        var query = NavigationTarget.GetListQuery(input, _browser.CurrentAddress);
+        if (query.Length == 0)
+        {
+            ClearSearch();
+            return;
+        }
+
+        _pendingQuery = query;
         if (_searchDebounceTimer is null)
         {
             _searchDebounceTimer = new DispatcherTimer
@@ -345,75 +408,30 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
         _searchDebounceTimer.Start();
     }
 
+    public void ClearSearch()
+    {
+        _searchDebounceTimer?.Stop();
+        ApplySearch(string.Empty);
+    }
+
     private void SearchDebounceTimer_OnTick(object? sender, EventArgs e)
     {
         _searchDebounceTimer?.Stop();
-        FilterCurrentTab();
+        ApplySearch(_pendingQuery);
     }
 
-    private void FilterCurrentTab()
+    private void ApplySearch(string query)
     {
-        if (_isFavoritesTab)
+        if (query.Length > 0 && VisibleList is null && !IsGroupsPage)
         {
-            FilterFavorites();
+            Page = ControlPage.Favorites;
         }
-        else
-        {
-            FilterHistory();
-        }
+
+        SearchText = query;
+        Favorites.SetQuery(query, visible: IsFavoritesPage);
+        History.SetQuery(query, visible: IsHistoryPage);
+        Groups.SetQuery(query);
     }
-
-    /// <summary>
-    /// 当前是否显示收藏夹 Tab（默认 true）。
-    /// </summary>
-    public bool IsFavoritesTab
-    {
-        get => _isFavoritesTab;
-        set
-        {
-            if (SetProperty(ref _isFavoritesTab, value))
-            {
-                OnPropertyChanged(nameof(IsHistoryTab));
-                // 切换到的 Tab 在隐藏期间可能错过了 RefreshFromBrowser 推送，
-                // 立即从源同步一次确保数据新鲜，再执行过滤。
-                if (value)
-                {
-                    SyncSourceItems(_allFavoriteItems, _browser.FavoriteEntries, item => new ControlItemViewModel(item), (viewModel, item) => viewModel.Update(item));
-                }
-                else
-                {
-                    SyncSourceItems(_allHistoryItems, _browser.HistoryEntries, item => new ControlItemViewModel(item), (viewModel, item) => viewModel.Update(item));
-                }
-                FilterCurrentTab();
-            }
-        }
-    }
-
-    /// <summary>
-    /// 当前是否显示浏览记录 Tab（与 IsFavoritesTab 互斥）。
-    /// </summary>
-    public bool IsHistoryTab
-    {
-        get => !_isFavoritesTab;
-        set => IsFavoritesTab = !value;
-    }
-
-    // EmptyText 缓存本地化字符串，避免 getter 每次绑定读取都做 TryFindResource 资源查找。
-    // 仅在语言切换时刷新（见 RefreshLocalizedTexts）。
-    private string _favoritesEmptyNoData = LocalizationService.Get("Empty.Favorites", "暂无收藏\n打开视频后点 ☆ 即可添加");
-    private string _favoritesEmptyNoMatch = LocalizationService.Get("Empty.NoMatch", "未找到匹配项\n试试其它关键词");
-    private string _historyEmptyNoData = LocalizationService.Get("Empty.History", "暂无浏览记录\n访问过的页面会出现在这里");
-    private string _historyEmptyNoMatch = LocalizationService.Get("Empty.NoMatch", "未找到匹配项\n试试其它关键词");
-
-    /// <summary>
-    /// 收藏列表为空时的提示文案（区分「无数据」与「搜索无结果」）。
-    /// </summary>
-    public string FavoritesEmptyText => string.IsNullOrEmpty(SearchText) ? _favoritesEmptyNoData : _favoritesEmptyNoMatch;
-
-    /// <summary>
-    /// 历史列表为空时的提示文案。
-    /// </summary>
-    public string HistoryEmptyText => string.IsNullOrEmpty(SearchText) ? _historyEmptyNoData : _historyEmptyNoMatch;
 
     public string ToastMessage
     {
@@ -441,102 +459,6 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
     {
         get => _toastVisibility;
         private set => SetProperty(ref _toastVisibility, value);
-    }
-
-    private bool _isSettingsExpanded;
-
-    /// <summary>
-    /// 设置面板展开状态。与下载/按键绑定面板互斥。
-    /// </summary>
-    public bool IsSettingsExpanded
-    {
-        get => _isSettingsExpanded;
-        set
-        {
-            if (!SetProperty(ref _isSettingsExpanded, value))
-            {
-                return;
-            }
-
-            if (value)
-            {
-                if (_isDownloadsExpanded)
-                {
-                    _isDownloadsExpanded = false;
-                    OnPropertyChanged(nameof(IsDownloadsExpanded));
-                }
-
-                if (_isKeyBindingsExpanded)
-                {
-                    _isKeyBindingsExpanded = false;
-                    OnPropertyChanged(nameof(IsKeyBindingsExpanded));
-                }
-            }
-        }
-    }
-
-    private bool _isDownloadsExpanded;
-
-    /// <summary>
-    /// 下载管理面板展开状态。与设置/按键绑定面板互斥。
-    /// </summary>
-    public bool IsDownloadsExpanded
-    {
-        get => _isDownloadsExpanded;
-        set
-        {
-            if (!SetProperty(ref _isDownloadsExpanded, value))
-            {
-                return;
-            }
-
-            if (value)
-            {
-                if (_isSettingsExpanded)
-                {
-                    _isSettingsExpanded = false;
-                    OnPropertyChanged(nameof(IsSettingsExpanded));
-                }
-
-                if (_isKeyBindingsExpanded)
-                {
-                    _isKeyBindingsExpanded = false;
-                    OnPropertyChanged(nameof(IsKeyBindingsExpanded));
-                }
-            }
-        }
-    }
-
-    private bool _isKeyBindingsExpanded;
-
-    /// <summary>
-    /// 按键绑定面板展开状态（五组热键录制 + 热键生效范围）。与设置/下载面板互斥。
-    /// </summary>
-    public bool IsKeyBindingsExpanded
-    {
-        get => _isKeyBindingsExpanded;
-        set
-        {
-            if (!SetProperty(ref _isKeyBindingsExpanded, value))
-            {
-                return;
-            }
-
-            if (value)
-            {
-                if (_isSettingsExpanded)
-                {
-                    _isSettingsExpanded = false;
-                    OnPropertyChanged(nameof(IsSettingsExpanded));
-                }
-
-                if (_isDownloadsExpanded)
-                {
-                    _isDownloadsExpanded = false;
-                    OnPropertyChanged(nameof(IsDownloadsExpanded));
-                }
-            }
-        }
     }
 
     /// <summary>
@@ -576,15 +498,35 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
 
     private bool _hasInterruptedDownloads;
 
+    /// <summary>有两个以上在下（含排队的）时显示「全部取消」。</summary>
+    public bool CanCancelAllDownloads
+    {
+        get => _canCancelAllDownloads;
+        private set => SetProperty(ref _canCancelAllDownloads, value);
+    }
+
+    private bool _canCancelAllDownloads;
+
+    internal void CancelAllDownloads()
+    {
+        foreach (var item in Downloads.Where(item => item.CanCancel).ToList())
+        {
+            _browser.CancelDownload(item);
+        }
+    }
+
     /// <summary>下载列表是否为空（用于空状态展示）。</summary>
     public bool HasNoDownloads => _hasNoDownloads;
     private bool _hasNoDownloads = true;
+
+    /// <summary>没有下载任务，「下载视频」面板也没开着。</summary>
+    public bool ShowDownloadsEmptyText => _hasNoDownloads && !Video.IsOpen;
 
     /// <summary>
     /// 下载列表为空时的提示文案。缓存本地化字符串，仅在语言切换时刷新。
     /// </summary>
     public string DownloadsEmptyText => _downloadsEmptyText;
-    private string _downloadsEmptyText = LocalizationService.Get("Downloads.Empty", "暂无下载任务\n文件下载会出现在这里");
+    private string _downloadsEmptyText = LocalizationService.Get("Downloads.Empty");
 
     /// <summary>
     /// 全量刷新（兼容旧调用点，如恢复默认设置）。
@@ -632,11 +574,10 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
 
         if (kind.HasFlag(BrowserStateChangeKind.Favorites))
         {
-            // 仅当前可见 Tab 才同步 VM 容器与过滤；隐藏 Tab 的数据在切换时按需从源同步
-            if (_isFavoritesTab)
+            // 只刷新正在显示的页，其它页切过去时再从源同步
+            if (IsFavoritesPage)
             {
-                SyncSourceItems(_allFavoriteItems, _browser.FavoriteEntries, item => new ControlItemViewModel(item), (viewModel, item) => viewModel.Update(item));
-                FilterFavorites();
+                Favorites.Refresh();
             }
 
             // 收藏列表变更时同步当前页星标（即使未带 Navigation）
@@ -646,13 +587,9 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
             }
         }
 
-        if (kind.HasFlag(BrowserStateChangeKind.History))
+        if (kind.HasFlag(BrowserStateChangeKind.History) && IsHistoryPage)
         {
-            if (!_isFavoritesTab)
-            {
-                SyncSourceItems(_allHistoryItems, _browser.HistoryEntries, item => new ControlItemViewModel(item), (viewModel, item) => viewModel.Update(item));
-                FilterHistory();
-            }
+            History.Refresh();
         }
 
         if (kind.HasFlag(BrowserStateChangeKind.Status)
@@ -698,6 +635,8 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
         _browser.ZoomChanged -= Browser_OnZoomChanged;
         _browser.DownloadsChanged -= Browser_OnDownloadsChanged;
         _browser.Downloads.CollectionChanged -= Downloads_CollectionChanged;
+        Groups.Dispose();
+        Video.Dispose();
         LocalizationService.LanguageChanged -= Localization_OnLanguageChanged;
         _toastTimer.Stop();
         _toastTimer.Tick -= ToastTimer_OnTick;
@@ -724,32 +663,11 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
         RefreshAllRelativeTimes();
     }
 
-    /// <summary>
-    /// 重算收藏/历史全部条目的相对时间文案（跨天、切换语言时调用）。
-    /// _all* 与可见集合中的同 URL 条目是不同 VM 对象（可见侧经 SyncObservableCollection
-    /// 的 UpdateFrom 拷贝值），两侧都要刷新。
-    /// </summary>
+    /// <summary>重算收藏 / 历史条目的相对时间文案（跨天、切换语言时调用）。</summary>
     private void RefreshAllRelativeTimes()
     {
-        foreach (var item in _allHistoryItems)
-        {
-            item.RefreshRelativeTime();
-        }
-
-        foreach (var item in _allFavoriteItems)
-        {
-            item.RefreshRelativeTime();
-        }
-
-        foreach (var item in HistoryItems)
-        {
-            item.RefreshRelativeTime();
-        }
-
-        foreach (var item in FavoriteItems)
-        {
-            item.RefreshRelativeTime();
-        }
+        Favorites.RefreshRelativeTimes();
+        History.RefreshRelativeTimes();
     }
 
     private async Task ToggleFavoriteAsync()
@@ -773,50 +691,47 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
 
     private void NavigateFromAddressBar(object? parameter)
     {
-        var input = parameter as string;
-        // 忽略占位符文本，避免误触发搜索
-        var addressPlaceholder = LocalizationService.Get("Nav.AddressPlaceholder", AppConfig.Ui.AddressBarPlaceholder);
-        if (string.IsNullOrEmpty(input) || input == addressPlaceholder || input == AppConfig.Ui.AddressBarPlaceholder)
+        if (parameter is string input && input.Length > 0)
         {
-            return;
-        }
+            // 粘贴的是文件夹路径：和「打开文件夹」一样变成分组
+            if (LocalVideo.TryGetPath(input, out var path) && Directory.Exists(path))
+            {
+                _ = OpenFolderAsync(path);
+                return;
+            }
 
-        _browser.NavigateTo(input);
+            _browser.NavigateTo(input);
+        }
     }
 
-    /// <summary>按地址栏当前输入刷新联想候选；无候选时关闭下拉。</summary>
-    public void UpdateAddressSuggestions(string? input)
-    {
-        var suggestions = AddressSuggestion.Build(_browser.FavoriteEntries, _browser.HistoryEntries, input, _browser.CurrentAddress);
-        AddressSuggestions.Clear();
-        foreach (var suggestion in suggestions)
-        {
-            AddressSuggestions.Add(suggestion);
-        }
+    /// <summary>「下载视频」：转到下载页，解析当前网页。</summary>
+    internal void DownloadCurrentVideo() => DownloadVideos([(CurrentAddress, string.Empty)]);
 
-        IsAddressSuggestionsOpen = AddressSuggestions.Count > 0;
+    /// <summary>下载列表里选中的一个或几个网页里的视频。</summary>
+    internal void DownloadVideos(IReadOnlyList<(string Url, string Title)> videos)
+    {
+        Video.Open(videos);
+        if (Video.IsOpen)
+        {
+            Page = ControlPage.Downloads;
+        }
     }
 
-    public void CloseAddressSuggestions()
+    /// <summary>「打开文件夹」：正开着一个分组时把里面的视频加进去，否则变成一个新分组并打开。</summary>
+    internal Task OpenFolderAsync(string folder)
     {
-        if (!IsAddressSuggestionsOpen && AddressSuggestions.Count == 0)
+        if (IsGroupsPage && Groups.Current is { } group)
         {
-            return;
+            return Groups.AddFolderAsync(group, folder);
         }
 
-        IsAddressSuggestionsOpen = false;
-        AddressSuggestions.Clear();
-    }
-
-    public void OpenAddressSuggestion(AddressSuggestion suggestion)
-    {
-        CloseAddressSuggestions();
-        _browser.NavigateTo(suggestion.Url);
+        Page = ControlPage.Groups;
+        return Groups.CreateFromFolderAsync(folder);
     }
 
     private async Task RemoveFavoriteAsync(object? parameter)
     {
-        if (parameter is ControlItemViewModel item)
+        foreach (var item in EntryListViewModel.ToItems(parameter))
         {
             await _browser.RemoveFavoriteAsync(item.Url).ConfigureAwait(true);
         }
@@ -824,7 +739,7 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
 
     private async Task RemoveHistoryAsync(object? parameter)
     {
-        if (parameter is ControlItemViewModel item)
+        foreach (var item in EntryListViewModel.ToItems(parameter))
         {
             await _browser.RemoveHistoryEntryAsync(item.Url).ConfigureAwait(true);
         }
@@ -849,28 +764,13 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
 
     private void Downloads_CollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
-        // 新增下载时自动展开下载面板（setter 会互斥关闭设置面板）
+        // 新增下载时自动切到下载页
         if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Add && _browser.Downloads.Count > 0)
         {
-            IsDownloadsExpanded = true;
+            Page = ControlPage.Downloads;
         }
         // 角标与空状态文案由 Browser_OnDownloadsChanged 统一刷新，
         // 避免双订阅（CollectionChanged + DownloadsChanged）重复计算 O(n) 扫描。
-    }
-
-    private void ToggleSettings()
-    {
-        IsSettingsExpanded = !IsSettingsExpanded;
-    }
-
-    private void ToggleDownloads()
-    {
-        IsDownloadsExpanded = !IsDownloadsExpanded;
-    }
-
-    private void ToggleKeyBindings()
-    {
-        IsKeyBindingsExpanded = !IsKeyBindingsExpanded;
     }
 
     private void UpdateDownloadsBadge()
@@ -888,6 +788,7 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
                 ? interrupted.ToString()
                 : string.Empty;
         HasInterruptedDownloads = interrupted > 0;
+        CanCancelAllDownloads = inProgress > 1;
 
         // 仅在值实际变化时通知，避免下载进行中每 100ms 触发无意义的绑定重算
         var newHasBadge = !string.IsNullOrEmpty(DownloadsBadgeText);
@@ -901,6 +802,7 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
         {
             _hasNoDownloads = newHasNoDownloads;
             OnPropertyChanged(nameof(HasNoDownloads));
+            OnPropertyChanged(nameof(ShowDownloadsEmptyText));
             OnPropertyChanged(nameof(DownloadsEmptyText));
         }
     }
@@ -936,8 +838,8 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
     {
         try
         {
-            var (favorites, history) = await _browser.ExportConfigAsync(path).ConfigureAwait(true);
-            ShowToast(LocalizationService.Format("Toast.ConfigExported", favorites, history), StatusLevel.Success);
+            var (favorites, history, groups) = await _browser.ExportConfigAsync(path).ConfigureAwait(true);
+            ShowToast(LocalizationService.Format("Toast.ConfigExported", favorites, history, groups), StatusLevel.Success);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -973,12 +875,16 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// 现有收藏 / 浏览记录里是否有文件里没有的网址：有时替换会去掉它们，需要先问用户（文件不含某一段时那一份不动）。
+    /// 现有收藏 / 浏览记录 / 分组里是否有文件里没有的内容：有时替换会去掉它们，需要先问用户（文件不含某一段时那一份不动）。
     /// 没有时合并与替换结果相同，不必询问。
     /// </summary>
     public bool ConfigWouldReplaceEntries(ConfigBundle bundle) =>
         (bundle.Favorites is { } favorites && EntryMerge.CountMissing(_browser.FavoriteEntries, favorites, e => e.Url) > 0) ||
-        (bundle.History is { } history && EntryMerge.CountMissing(_browser.HistoryEntries, history, e => e.Url) > 0);
+        (bundle.History is { } history && EntryMerge.CountMissing(_browser.HistoryEntries, history, e => e.Url) > 0) ||
+        (bundle.Groups is { } groups && _browser.Groups.Groups.Any(current =>
+            groups.Find(group => group.Id == current.Id) is not { } same ||
+            !string.Equals(same.Name, current.Name, StringComparison.Ordinal) ||
+            EntryMerge.CountMissing(current.Entries, same.Entries, e => e.Url) > 0));
 
     /// <summary>文件里的窗口大小 / 位置与当前比较；文件不含设置段时返回 null（不涉及窗口）。</summary>
     public ImportWindowBoundsDiff? CompareImportedWindowBounds(ConfigBundle bundle) =>
@@ -997,7 +903,8 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
             SyncOpacityZoomTexts();
             SyncWindowSizeTexts();
             ShowToast(
-                LocalizationService.Format("Toast.ConfigImported", bundle.Favorites?.Count ?? 0, bundle.History?.Count ?? 0),
+                LocalizationService.Format(
+                    "Toast.ConfigImported", bundle.Favorites?.Count ?? 0, bundle.History?.Count ?? 0, bundle.Groups?.Count ?? 0),
                 StatusLevel.Success);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -1031,151 +938,20 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
         }
     }
 
+    private static void ToggleDownloadLog(object? parameter)
+    {
+        if (parameter is DownloadItem item)
+        {
+            item.IsLogOpen = !item.IsLogOpen;
+        }
+    }
+
     private void OpenDownloadFolder(object? parameter)
     {
         if (parameter is DownloadItem item)
         {
             _browser.OpenDownloadFolder(item);
         }
-    }
-
-    private void FilterFavorites()
-    {
-        SyncObservableCollection(FavoriteItems, FilterItems(_allFavoriteItems, SearchText));
-    }
-
-    private void FilterHistory()
-    {
-        SyncObservableCollection(HistoryItems, FilterItems(_allHistoryItems, SearchText));
-    }
-
-    private IReadOnlyList<ControlItemViewModel> FilterItems(IReadOnlyList<ControlItemViewModel> items, string searchText)
-    {
-        if (string.IsNullOrWhiteSpace(searchText))
-        {
-            // 无搜索条件：直接返回原集合，跳过 _filterBuffer 复制
-            return items;
-        }
-
-        // 复用 _filterBuffer，避免每次按键都 Where(...).ToList() 分配新 List。
-        // 由于 FilterFavorites/FilterHistory 在 UI 线程顺序调用、SyncObservableCollection 同步消费返回值，
-        // 两次调用之间 _filterBuffer 会被 Clear+重新填充，不存在交叉引用问题。
-        _filterBuffer.Clear();
-        _filterBuffer.EnsureCapacity(items.Count);
-        for (var i = 0; i < items.Count; i++)
-        {
-            var item = items[i];
-            if (EntryText.MatchesQuery(item.Title, item.Url, searchText))
-            {
-                _filterBuffer.Add(item);
-            }
-        }
-        return _filterBuffer;
-    }
-
-    private void SyncObservableCollection(ObservableCollection<ControlItemViewModel> target, IReadOnlyList<ControlItemViewModel> source)
-    {
-        // 单次扫描策略：
-        //   1) _syncScratchSet ← source URLs（仅用于判断 target 是否需要删除，集合够用）
-        //   2) 倒序扫 target：不在 set 的直接 Remove，仍在的同步登记进 _syncScratchDict（url → 现存 item），
-        //      这样删完一遍就把 dict 建好，省掉原本第二轮 target 重建 dict 的开销
-        //   3) 正序扫 source：dict 命中则 UpdateFrom + 必要时 Reorder，未命中则 Insert +登记进 dict
-        _syncScratchSet.EnsureCapacity(source.Count);
-        _syncScratchSet.Clear();
-        for (var i = 0; i < source.Count; i++)
-        {
-            _syncScratchSet.Add(source[i].Url);
-        }
-
-        _syncScratchDict.EnsureCapacity(Math.Max(target.Count, source.Count));
-        _syncScratchDict.Clear();
-        for (var targetIndex = target.Count - 1; targetIndex >= 0; targetIndex--)
-        {
-            var targetItem = target[targetIndex];
-            if (_syncScratchSet.Contains(targetItem.Url))
-            {
-                // 保留：同时登记到 dict，供后续 source 扫描做 O(1) 查找
-                _syncScratchDict[targetItem.Url] = targetItem;
-            }
-            else
-            {
-                target.RemoveAt(targetIndex);
-            }
-        }
-
-        // _syncScratchSet 已完成使命，立刻清掉释放内部 bucket 引用（容量保留）
-        _syncScratchSet.Clear();
-
-        for (var sourceIndex = 0; sourceIndex < source.Count; sourceIndex++)
-        {
-            var sourceItem = source[sourceIndex];
-            if (!_syncScratchDict.TryGetValue(sourceItem.Url, out var existingItem))
-            {
-                target.Insert(sourceIndex, sourceItem);
-                _syncScratchDict[sourceItem.Url] = sourceItem;
-                continue;
-            }
-
-            existingItem.UpdateFrom(sourceItem);
-            if (sourceIndex >= target.Count || !string.Equals(target[sourceIndex].Url, sourceItem.Url, StringComparison.OrdinalIgnoreCase))
-            {
-                // 用 Move 替代 Remove+Insert：只触发 1 个 CollectionChanged（原方案 2 个），
-                // 减少 WPF ListBox 容器重建。existingItem 必在 target 中且不在 sourceIndex 处。
-                var currentIndex = target.IndexOf(existingItem);
-                if (currentIndex >= 0 && currentIndex != sourceIndex)
-                {
-                    target.Move(currentIndex, sourceIndex);
-                }
-            }
-        }
-    }
-
-    private void SyncSourceItems<T>(List<ControlItemViewModel> target, IReadOnlyList<T> source, Func<T, ControlItemViewModel> create, Action<ControlItemViewModel, T> update)
-        where T : class
-    {
-        _syncScratchDict.Clear();
-        for (var i = 0; i < target.Count; i++)
-        {
-            _syncScratchDict[target[i].Url] = target[i];
-        }
-
-        _syncScratchList.Clear();
-        _syncScratchList.EnsureCapacity(source.Count);
-
-        for (var sourceIndex = 0; sourceIndex < source.Count; sourceIndex++)
-        {
-            var sourceItem = source[sourceIndex];
-            var sourceUrl = GetUrl(sourceItem);
-            if (!_syncScratchDict.TryGetValue(sourceUrl, out var existingItem))
-            {
-                _syncScratchList.Add(create(sourceItem));
-                continue;
-            }
-
-            update(existingItem, sourceItem);
-            _syncScratchList.Add(existingItem);
-        }
-
-        target.Clear();
-        target.AddRange(_syncScratchList);
-    }
-
-    private static string GetUrl<T>(T item) where T : class
-    {
-        return item switch
-        {
-            HistoryEntry history => history.Url,
-            FavoriteEntry favorite => favorite.Url,
-            _ => string.Empty
-        };
-    }
-
-    private static string NormalizeSearch(string? text)
-    {
-        var placeholder = LocalizationService.Get("Search.Placeholder", AppConfig.Ui.SearchPlaceholder);
-        return text == placeholder || text == AppConfig.Ui.SearchPlaceholder
-            ? string.Empty
-            : text?.Trim() ?? string.Empty;
     }
 
     private static bool ShouldToast(StatusLevel level)
@@ -1317,13 +1093,8 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
     public string BrowserWindowWidthText
     {
         get => _browserWindowWidthText;
-        set
-        {
-            if (SetProperty(ref _browserWindowWidthText, value ?? string.Empty))
-            {
-                // 输入中不立刻改窗体，失焦/回车由 Apply 提交
-            }
-        }
+        // 输入中不立刻改窗体，失焦 / 回车由 Apply 提交
+        set => SetProperty(ref _browserWindowWidthText, value ?? string.Empty);
     }
 
     public string BrowserWindowHeightText
@@ -1355,8 +1126,15 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(BrowserWindowHeightText));
     }
 
+    /// <summary>提交输入框里的窗口大小（回车或失焦）；和现在一样时什么都不做。</summary>
     private void ApplyWindowSizeFromInput(object? parameter = null)
     {
+        if (string.Equals(_browserWindowWidthText, Math.Round(_browser.BrowserWindowWidth).ToString(), StringComparison.Ordinal) &&
+            string.Equals(_browserWindowHeightText, Math.Round(_browser.BrowserWindowHeight).ToString(), StringComparison.Ordinal))
+        {
+            return;
+        }
+
         if (!TryParseSize(_browserWindowWidthText, out var width) ||
             !TryParseSize(_browserWindowHeightText, out var height))
         {
@@ -1434,6 +1212,8 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
 
         OnPropertyChanged(nameof(OpacityPercentageText));
         OnPropertyChanged(nameof(ZoomPercentageText));
+        OnPropertyChanged(nameof(CanResetOpacity));
+        OnPropertyChanged(nameof(CanResetZoom));
     }
 
     private void ApplyOpacityFromInput(object? parameter = null)
@@ -1497,6 +1277,7 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
                 _browser.WindowOpacity = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(OpacityPercentageText));
+                OnPropertyChanged(nameof(CanResetOpacity));
                 _opacityPercentText = Math.Round(value * 100).ToString();
                 OnPropertyChanged(nameof(OpacityPercentText));
             }
@@ -1504,6 +1285,11 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
     }
 
     public string OpacityPercentageText => $"{Math.Round(_browser.WindowOpacity * 100)}%";
+
+    /// <summary>不透明度 / 缩放不是 100% 时才显示「重置」。</summary>
+    public bool CanResetOpacity => Math.Abs(_browser.WindowOpacity - 1.0) > 0.001;
+
+    public bool CanResetZoom => Math.Abs(_browser.ZoomFactor - 1.0) > 0.001;
 
 
     public bool IsThemeDark => string.Equals(_browser.ThemeMode, ThemeService.Dark, StringComparison.OrdinalIgnoreCase);
@@ -1537,7 +1323,7 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
         set => SetFloatingClickThrough(value);
     }
 
-    /// <summary>触屏模式（右上角第五个按钮，按下态 = 开）。</summary>
+    /// <summary>触屏模式（右上角的按钮，按下态 = 开）。</summary>
     public bool IsTouchModeOn => _browser.TouchMode;
 
     /// <summary>键鼠浮窗的鼠标穿透、控制按钮、隐藏标题栏只在键鼠模式生效：触屏模式下置灰。</summary>
@@ -1692,14 +1478,12 @@ public sealed class ControlWindowViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(IsBrowsingMode));
         OnPropertyChanged(nameof(IsFloatingMode));
         RefreshCurrentFavorite();
-        // 刷新缓存的本地化 EmptyText 字符串
-        _favoritesEmptyNoData = LocalizationService.Get("Empty.Favorites", "暂无收藏\n打开视频后点 ☆ 即可添加");
-        _favoritesEmptyNoMatch = LocalizationService.Get("Empty.NoMatch", "未找到匹配项\n试试其它关键词");
-        _historyEmptyNoData = LocalizationService.Get("Empty.History", "暂无浏览记录\n访问过的页面会出现在这里");
-        _historyEmptyNoMatch = LocalizationService.Get("Empty.NoMatch", "未找到匹配项\n试试其它关键词");
-        _downloadsEmptyText = LocalizationService.Get("Downloads.Empty", "暂无下载任务\n文件下载会出现在这里");
-        OnPropertyChanged(nameof(FavoritesEmptyText));
-        OnPropertyChanged(nameof(HistoryEmptyText));
+        _downloadsEmptyText = LocalizationService.Get("Downloads.Empty");
+        Favorites.RefreshTexts();
+        History.RefreshTexts();
+        Groups.RefreshTexts();
+        Video.RefreshTexts();
+        OnPropertyChanged(nameof(SearchHint));
         OnPropertyChanged(nameof(DownloadsEmptyText));
         NotifyHotkeyDependentTexts();
         StatusMessage = _browser.StatusMessage;

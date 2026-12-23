@@ -78,7 +78,7 @@ public abstract class UrlEntryStore<T> : IDisposable
 
     public bool Contains(string url)
     {
-        if (!EntryText.TryNormalizeHttpUrl(url, out var normalizedUrl))
+        if (!EntryText.TryNormalizeEntryUrl(url, out var normalizedUrl))
         {
             return false;
         }
@@ -92,7 +92,7 @@ public abstract class UrlEntryStore<T> : IDisposable
     /// <summary>删除指定网址的条目。内存立即生效，写盘防抖合并。</summary>
     public Task RemoveAsync(string url)
     {
-        if (!EntryText.TryNormalizeHttpUrl(url, out var normalizedUrl))
+        if (!EntryText.TryNormalizeEntryUrl(url, out var normalizedUrl))
         {
             return Task.CompletedTask;
         }
@@ -151,7 +151,7 @@ public abstract class UrlEntryStore<T> : IDisposable
     /// </summary>
     protected Task<EntryAddResult> UpsertAsync(string url, string title, bool rejectWhenFull)
     {
-        if (!EntryText.TryNormalizeHttpUrl(url, out var normalizedUrl))
+        if (!EntryText.TryNormalizeEntryUrl(url, out var normalizedUrl))
         {
             return Task.FromResult(EntryAddResult.InvalidUrl);
         }
@@ -194,7 +194,7 @@ public abstract class UrlEntryStore<T> : IDisposable
     }
 
     /// <summary>
-    /// 清洗外部来的条目（磁盘文件、导入的配置）：网址须是 http(s)，归一后去重；标题截断，空标题用网址；时间归一；最多 <paramref name="maxEntries"/> 条。
+    /// 清洗外部来的条目（磁盘文件、导入的配置）：网址须是 http(s) 或本地视频，归一后去重；标题截断，空标题用网址；时间归一；最多 <paramref name="maxEntries"/> 条。
     /// </summary>
     protected static List<T> Sanitize(IEnumerable<T?> loaded, int maxEntries)
     {
@@ -204,7 +204,7 @@ public abstract class UrlEntryStore<T> : IDisposable
         foreach (var entry in loaded)
         {
             if (entry is null ||
-                !EntryText.TryNormalizeHttpUrl(entry.Url, out var normalizedUrl) ||
+                !EntryText.TryNormalizeEntryUrl(entry.Url, out var normalizedUrl) ||
                 !seen.Add(normalizedUrl))
             {
                 continue;

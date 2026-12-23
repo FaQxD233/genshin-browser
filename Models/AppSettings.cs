@@ -21,6 +21,9 @@ public sealed class AppSettings
     /// <summary><see cref="LastPlaybackUrl"/> 上次的播放进度（整秒）。</summary>
     public double LastPlaybackSeconds { get; set; }
 
+    /// <summary>正在从哪个分组里连续播放（分组编号，空 = 没有）：放完接着放分组里的下一个，重启后接着放时也一样。</summary>
+    public string PlayingGroupId { get; set; } = string.Empty;
+
     public WindowMode WindowMode { get; set; } = WindowMode.Free;
 
     public double WindowLeft { get; set; } = 100;
@@ -132,6 +135,9 @@ public sealed class AppSettings
     /// 之后即使用户把热键改成与损坏特征相同的组合（RightCtrl + NumPad1）也不会再被重置。
     /// </summary>
     public bool HotkeyCorruptionRepairAttempted { get; set; }
+
+    /// <summary>视频下载：组件在哪、存到哪、上次选的清晰度等。本机的选择，不随配置导出。</summary>
+    public VideoDownloadSettings VideoDownload { get; set; } = new();
 
     /// <summary>按槽位读热键。落盘仍是上面各自的 Key / Modifiers 字段（WinUI 分支按字段名读写）。</summary>
     public HotkeyBinding GetHotkey(HotkeySlot slot) => slot switch

@@ -58,6 +58,29 @@ public static class EntryText
     }
 
     /// <summary>
+    /// 收藏 / 历史 / 上次页面能存的地址：http(s) 网址（见 <see cref="TryNormalizeHttpUrl"/>），或支持的格式的本地视频
+    /// （路径、file:/// 网址、播放页网址都认，统一存成 file:///，见 <see cref="LocalVideo"/>）。
+    /// </summary>
+    public static bool TryNormalizeEntryUrl(string? url, out string normalizedUrl)
+    {
+        if (!LocalVideo.TryGetPath(url, out var path))
+        {
+            // 播放页网址里没有有效路径时不能当普通网址存
+            normalizedUrl = string.Empty;
+            return !LocalVideo.IsPlayerPage(url) && TryNormalizeHttpUrl(url, out normalizedUrl);
+        }
+
+        normalizedUrl = LocalVideo.IsSupported(path) ? LocalVideo.ToEntryUrl(path) : string.Empty;
+        if (normalizedUrl.Length is > 0 and <= AppConfig.Data.MaxEntryUrlLength)
+        {
+            return true;
+        }
+
+        normalizedUrl = string.Empty;
+        return false;
+    }
+
+    /// <summary>
     /// 验证并保留原始 HTTP(S) URL。下载链接可能包含签名参数，不应走追踪参数规范化。
     /// </summary>
     public static bool TryValidateHttpUrl(string? url, out string validatedUrl)
@@ -82,13 +105,18 @@ public static class EntryText
 
     /// <summary>
     /// 列表展示用的简短网址：去掉协议、www. 与末尾斜杠，解码百分号编码（搜索词等变得可读）。
-    /// 完整网址仍用于打开与悬停提示；无法解析为绝对地址时原样返回。
+    /// 完整网址仍用于打开与悬停提示；本地视频显示文件路径；无法解析为绝对地址时原样返回。
     /// </summary>
     public static string ToDisplayUrl(string? url)
     {
         if (string.IsNullOrWhiteSpace(url) || !Uri.TryCreate(url, UriKind.Absolute, out var uri))
         {
             return url ?? string.Empty;
+        }
+
+        if (uri.IsFile)
+        {
+            return LocalVideo.ToAddress(url);
         }
 
         var host = uri.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? uri.Host[4..] : uri.Host;
@@ -98,7 +126,7 @@ public static class EntryText
 
     /// <summary>
     /// 收藏 / 历史的统一匹配规则：标题或网址包含查询串（忽略大小写）。
-    /// 列表搜索与地址栏联想共用，保证两处搜到的结果一致。
+    /// 本地视频传文件路径，不传 file:/// 网址（中文在网址里是编码过的，搜不到）。
     /// </summary>
     public static bool MatchesQuery(string title, string url, string query)
     {

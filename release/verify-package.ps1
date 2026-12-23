@@ -1,6 +1,6 @@
 # Package self-check shared by the standard and full packages (used by publish-win-x64.ps1 locally and in CI):
 # app version, unexpected executables, WinForms leftovers, deps.json and pdb files; the standard package's Evergreen
-# bootstrapper signature; the full package's bundled runtime signatures and version.
+# bootstrapper signature; the full package's bundled runtime signatures and version, and that its video tools start.
 param(
     [Parameter(Mandatory = $true)]
     [string]$PackageDirectory,
@@ -26,9 +26,14 @@ function Assert-MicrosoftSigned([string]$Path) {
 $root = (Resolve-Path -LiteralPath $PackageDirectory).Path
 $runtimeFolder = Join-Path $root "WebView2Runtime"
 $runtimePrefix = $runtimeFolder + [System.IO.Path]::DirectorySeparatorChar
+$toolsFolder = Join-Path $root "tools"
+$toolsPrefix = $toolsFolder + [System.IO.Path]::DirectorySeparatorChar
 $allFiles = @(Get-ChildItem -LiteralPath $root -Recurse -File)
-# The app's own files; the bundled runtime is Microsoft's files as shipped, so only its signatures and version are checked.
-$appFiles = @($allFiles | Where-Object { -not $_.FullName.StartsWith($runtimePrefix, [StringComparison]::OrdinalIgnoreCase) })
+# The app's own files; the bundled runtime and the video tools are third-party files as shipped and get their own checks.
+$appFiles = @($allFiles | Where-Object {
+    -not $_.FullName.StartsWith($runtimePrefix, [StringComparison]::OrdinalIgnoreCase) -and
+    -not $_.FullName.StartsWith($toolsPrefix, [StringComparison]::OrdinalIgnoreCase)
+})
 
 $bootstrapperName = "MicrosoftEdgeWebview2Setup.exe"
 $expectedExecutables = if ($Variant -eq "Full") { @("GenshinBrowser.exe") } else { @("GenshinBrowser.exe", $bootstrapperName) }
@@ -53,10 +58,40 @@ if ($Variant -eq "Full") {
     foreach ($runtimeExecutable in @(Get-ChildItem -LiteralPath $runtimeFolder -Recurse -File -Filter "*.exe")) {
         Assert-MicrosoftSigned $runtimeExecutable.FullName
     }
+
+    # Start both tools: catches a missing library or a wrong folder layout. The hashes were checked when they were downloaded.
+    $toolCommands = @(
+        @{ Path = "yt-dlp\yt-dlp.exe"; Argument = "--version" }
+        @{ Path = "ffmpeg\ffmpeg.exe"; Argument = "-version" }
+        @{ Path = "ffmpeg\ffprobe.exe"; Argument = "-version" }
+    )
+    foreach ($tool in $toolCommands) {
+        $toolPath = Join-Path $toolsFolder $tool.Path
+        if (-not (Test-Path -LiteralPath $toolPath)) {
+            throw "Bundled video tool is missing: $toolPath"
+        }
+
+        $toolOutput = & $toolPath $tool.Argument | Select-Object -First 1
+        if (-not $toolOutput) {
+            throw "Bundled video tool does not start: $toolPath"
+        }
+
+        Write-Host "$($tool.Path): $toolOutput"
+    }
+
+    foreach ($license in @("THIRD-PARTY-NOTICES.txt", "ffmpeg\LICENSE.txt", "yt-dlp\_internal\THIRD_PARTY_LICENSES.txt")) {
+        if (-not (Test-Path -LiteralPath (Join-Path $toolsFolder $license))) {
+            throw "License file is missing from the full package: tools\$license"
+        }
+    }
 } else {
     Assert-MicrosoftSigned (Join-Path $root $bootstrapperName)
     if (Test-Path -LiteralPath $runtimeFolder) {
         throw "Standard package must not contain a bundled WebView2 runtime: $runtimeFolder"
+    }
+
+    if (Test-Path -LiteralPath $toolsFolder) {
+        throw "Standard package must not contain the video tools: $toolsFolder"
     }
 }
 

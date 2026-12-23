@@ -5,6 +5,15 @@ namespace GenshinBrowser.Utils;
 
 internal static class TimeFormatter
 {
+    /// <summary>时长，如 10:48、1:02:03；不知道（0）时为空。</summary>
+    public static string FormatDuration(double seconds)
+    {
+        var time = TimeSpan.FromSeconds(Math.Round(seconds));
+        return time <= TimeSpan.Zero ? string.Empty
+            : time.TotalHours >= 1 ? $"{(int)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}"
+            : $"{time.Minutes}:{time.Seconds:00}";
+    }
+
     /// <summary>
     /// 格式化 UTC 时间为友好的本地时间显示。时间文案走本地化资源，
     /// 避免硬编码中文在 en-US 界面下显示「今天/昨天」。

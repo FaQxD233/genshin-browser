@@ -1,0 +1,60 @@
+<UserControl x:Class="GenshinBrowser.Windows.KeysPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
+      <TextBlock Style="{StaticResource PageTitle}" Text="{DynamicResource Page.Keys}"/>
+    </DockPanel>
+    <!-- 右边留 2px 给外扩的键盘焦点框，否则被滚动区裁掉 -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Margin="0,0,2,0">
+        <!-- 键帽：点一下开始录制，录制中的经 Tag 高亮 -->
+        <HeaderedContentControl Style="{StaticResource SettingRowFirst}" Header="{DynamicResource Settings.ToggleMode}">
+          <Button Style="{StaticResource KeyCapButton}" Content="{Binding ToggleModeHotkey.KeyText}"
+                  Command="{Binding ToggleModeHotkey.RecordCommand}" Tag="{Binding ToggleModeHotkey.IsRecording}"/>
+        </HeaderedContentControl>
+        <HeaderedContentControl Style="{StaticResource SettingRow}" Header="{DynamicResource Settings.HideOverlay}">
+          <Button Style="{StaticResource KeyCapButton}" Content="{Binding HideHotkey.KeyText}"
+                  Command="{Binding HideHotkey.RecordCommand}" Tag="{Binding HideHotkey.IsRecording}"/>
+        </HeaderedContentControl>
+        <HeaderedContentControl Style="{StaticResource SettingRow}" Header="{DynamicResource Settings.Playback}">
+          <Button Style="{StaticResource KeyCapButton}" Content="{Binding PlaybackHotkey.KeyText}"
+                  Command="{Binding PlaybackHotkey.RecordCommand}" Tag="{Binding PlaybackHotkey.IsRecording}"/>
+        </HeaderedContentControl>
+        <HeaderedContentControl Style="{StaticResource SettingRow}" Header="{DynamicResource Settings.SeekBackward}">
+          <Button Style="{StaticResource KeyCapButton}" Content="{Binding SeekBackwardHotkey.KeyText}"
+                  Command="{Binding SeekBackwardHotkey.RecordCommand}" Tag="{Binding SeekBackwardHotkey.IsRecording}"/>
+        </HeaderedContentControl>
+        <HeaderedContentControl Style="{StaticResource SettingRow}" Header="{DynamicResource Settings.SeekForward}">
+          <Button Style="{StaticResource KeyCapButton}" Content="{Binding SeekForwardHotkey.KeyText}"
+                  Command="{Binding SeekForwardHotkey.RecordCommand}" Tag="{Binding SeekForwardHotkey.IsRecording}"/>
+        </HeaderedContentControl>
+
+        <!-- 热键生效范围：黑名单外 / 全部应用 / 关闭 -->
+        <HeaderedContentControl Style="{StaticResource SettingRow}" Margin="0,14,0,0"
+                                Header="{DynamicResource Settings.HotkeyScope}" ToolTip="{DynamicResource Settings.HotkeyScopeTooltip}">
+          <Border Style="{StaticResource SegmentedTrack}">
+            <StackPanel Orientation="Horizontal">
+              <Button Style="{StaticResource SegmentedItem}"
+                      Command="{Binding SetHotkeyScopeBlacklistCommand}" Tag="{Binding IsHotkeyScopeBlacklist}"
+                      Content="{DynamicResource Settings.HotkeyScopeBlacklist}" ToolTip="{DynamicResource Settings.HotkeyScopeBlacklistTooltip}"/>
+              <Button Style="{StaticResource SegmentedItem}"
+                      Command="{Binding SetHotkeyScopeAllAppsCommand}" Tag="{Binding IsHotkeyScopeAllApps}"
+                      Content="{DynamicResource Settings.HotkeyScopeAllApps}" ToolTip="{DynamicResource Settings.HotkeyScopeAllAppsTooltip}"/>
+              <Button Style="{StaticResource SegmentedItem}"
+                      Command="{Binding SetHotkeyScopeOffCommand}" Tag="{Binding IsHotkeyScopeOff}"
+                      Content="{DynamicResource Settings.HotkeyScopeOff}" ToolTip="{DynamicResource Settings.HotkeyScopeOffTooltip}"/>
+            </StackPanel>
+          </Border>
+        </HeaderedContentControl>
+
+        <!-- 远程按键：远程控制软件 / 按键映射工具发出的（注入的）按键也触发热键 -->
+        <HeaderedContentControl Style="{StaticResource SettingRow}"
+                                Header="{DynamicResource Settings.RemoteKeys}" ToolTip="{DynamicResource Settings.RemoteKeysTooltip}">
+          <CheckBox Style="{StaticResource ToggleSwitch}" IsChecked="{Binding IsRemoteKeysOn}"
+                    AutomationProperties.Name="{DynamicResource Settings.RemoteKeys}"/>
+        </HeaderedContentControl>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

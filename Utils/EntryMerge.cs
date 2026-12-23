@@ -1,7 +1,7 @@
 namespace GenshinBrowser.Utils;
 
 /// <summary>
-/// 按网址合并两组条目（收藏、浏览记录导入共用）。两边的网址都应已归一（见 <see cref="EntryText.TryNormalizeHttpUrl"/>）。
+/// 按网址合并两组条目（收藏、浏览记录导入共用）。两边的网址都应已归一（见 <see cref="EntryText.TryNormalizeEntryUrl"/>）。
 /// </summary>
 public static class EntryMerge
 {

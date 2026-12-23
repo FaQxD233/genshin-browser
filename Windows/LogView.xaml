@@ -1,0 +1,18 @@
+<UserControl x:Class="GenshinBrowser.Windows.LogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- 日志框：可选中、可一键复制；新内容接在后面，停在最下面时跟着滚 -->
+  <Border Background="{DynamicResource BackgroundSecondary}" CornerRadius="{StaticResource CornerRadiusSm}">
+    <Grid>
+      <TextBox x:Name="LogTextBox" IsReadOnly="True" Background="Transparent" BorderThickness="0" MaxHeight="180"
+               Padding="10,8" FontFamily="Cascadia Mono, Consolas, Microsoft YaHei UI" FontSize="11" TextWrapping="Wrap"
+               Foreground="{DynamicResource TextSecondary}" SelectionBrush="{DynamicResource SelectionBrush}"
+               VerticalScrollBarVisibility="Auto"/>
+      <Button Style="{StaticResource FlatIconButton}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,12,0"
+              Background="{DynamicResource BackgroundSecondary}" Click="CopyButton_OnClick"
+              ToolTip="{DynamicResource Downloads.CopyLog}" AutomationProperties.Name="{DynamicResource Downloads.CopyLog}">
+        <TextBlock Style="{StaticResource Mdl2IconText}" Text="&#xE8C8;" FontSize="12"/>
+      </Button>
+    </Grid>
+  </Border>
+</UserControl>

@@ -111,6 +111,7 @@ public sealed class SettingsService : IDisposable
             LastUrl = settings.LastUrl,
             LastPlaybackUrl = settings.LastPlaybackUrl,
             LastPlaybackSeconds = settings.LastPlaybackSeconds,
+            PlayingGroupId = settings.PlayingGroupId,
             WindowMode = settings.WindowMode,
             WindowLeft = settings.WindowLeft,
             WindowTop = settings.WindowTop,
@@ -134,6 +135,7 @@ public sealed class SettingsService : IDisposable
             HasSeenFloatingModeHint = settings.HasSeenFloatingModeHint,
             LastWebView2CacheCheckUtc = settings.LastWebView2CacheCheckUtc,
             HotkeyCorruptionRepairAttempted = settings.HotkeyCorruptionRepairAttempted,
+            VideoDownload = settings.VideoDownload with { },
         };
         foreach (var slot in HotkeySlots.All)
         {
@@ -186,12 +188,12 @@ public sealed class SettingsService : IDisposable
         settings ??= defaults;
         settings.SchemaVersion = 1;
 
-        settings.LastUrl = EntryText.TryNormalizeHttpUrl(settings.LastUrl, out var lastUrl)
+        settings.LastUrl = EntryText.TryNormalizeEntryUrl(settings.LastUrl, out var lastUrl)
             ? lastUrl
             : string.Empty;
-        // 视频进度：网址须是能用 t= 续播的视频页、秒数有限且不为负，否则整对清掉
-        if (EntryText.TryNormalizeHttpUrl(settings.LastPlaybackUrl, out var playbackUrl) &&
-            PlaybackResume.SupportsTimeParameter(playbackUrl) &&
+        // 视频进度：地址须是能续播的视频页或本地视频、秒数有限且不为负，否则整对清掉
+        if (EntryText.TryNormalizeEntryUrl(settings.LastPlaybackUrl, out var playbackUrl) &&
+            PlaybackResume.CanResume(playbackUrl) &&
             double.IsFinite(settings.LastPlaybackSeconds) && settings.LastPlaybackSeconds >= 0)
         {
             settings.LastPlaybackUrl = playbackUrl;
@@ -201,6 +203,7 @@ public sealed class SettingsService : IDisposable
             settings.LastPlaybackUrl = string.Empty;
             settings.LastPlaybackSeconds = 0;
         }
+        settings.PlayingGroupId ??= string.Empty;
         settings.WindowMode = Enum.IsDefined(settings.WindowMode) ? settings.WindowMode : defaults.WindowMode;
         settings.WindowLeft = NormalizeCoordinate(settings.WindowLeft, defaults.WindowLeft);
         settings.WindowTop = NormalizeCoordinate(settings.WindowTop, defaults.WindowTop);
@@ -250,8 +253,26 @@ public sealed class SettingsService : IDisposable
         settings.Language = LocalizationService.Normalize(settings.Language);
         settings.HotkeyScope = Enum.IsDefined(settings.HotkeyScope) ? settings.HotkeyScope : defaults.HotkeyScope;
         settings.LastWebView2CacheCheckUtc = NormalizeCacheCheckTime(settings.LastWebView2CacheCheckUtc);
+        settings.VideoDownload = NormalizeVideoDownload(settings.VideoDownload);
         return settings;
     }
+
+    private static VideoDownloadSettings NormalizeVideoDownload(VideoDownloadSettings? video)
+    {
+        var defaults = new VideoDownloadSettings();
+        return video is null ? defaults : video with
+        {
+            ToolsFolder = NormalizeFolder(video.ToolsFolder),
+            SaveFolder = NormalizeFolder(video.SaveFolder),
+            GroupId = video.GroupId ?? string.Empty,
+            Quality = video.Quality is > 0 and <= 10_000 ? video.Quality : defaults.Quality,
+            Codec = string.IsNullOrWhiteSpace(video.Codec) ? defaults.Codec : video.Codec,
+            LastUpdateCheckUtc = NormalizeCacheCheckTime(video.LastUpdateCheckUtc),
+        };
+    }
+
+    private static string NormalizeFolder(string? folder) =>
+        folder is { Length: > 0 and < 32_767 } && Path.IsPathFullyQualified(folder) ? folder : string.Empty;
 
     private static double NormalizeCoordinate(double value, double fallback) =>
         IsValidCoordinate(value) ? value : fallback;

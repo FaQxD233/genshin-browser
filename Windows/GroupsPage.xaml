@@ -1,0 +1,91 @@
+<UserControl x:Class="GenshinBrowser.Windows.GroupsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:services="clr-namespace:GenshinBrowser.Services"
+             xmlns:local="clr-namespace:GenshinBrowser.Windows">
+  <!-- 分组页，DataContext 是 GroupsViewModel：没打开分组时是分组列表，打开后是里面的条目 -->
+  <UserControl.Resources>
+    <services:BoolToVisibilityConverter x:Key="BoolToVisibility"/>
+  </UserControl.Resources>
+  <Grid>
+    <!-- 分组列表：单击打开 -->
+    <DockPanel Visibility="{Binding IsListShown, Converter={StaticResource BoolToVisibility}}">
+      <DockPanel DockPanel.Dock="Top" Style="{StaticResource PageHeader}">
+        <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" VerticalAlignment="Center"
+                Content="{DynamicResource Groups.New}" Click="NewGroupButton_OnClick"/>
+        <TextBlock Style="{StaticResource PageTitle}" Text="{DynamicResource Page.Groups}"/>
+      </DockPanel>
+      <Grid>
+        <ListBox x:Name="GroupList"
+                 Style="{StaticResource ModernListBox}"
+                 ItemContainerStyle="{StaticResource ModernListBoxItem}"
+                 Background="Transparent"
+                 ItemsSource="{Binding Rows}"
+                 PreviewMouseLeftButtonUp="GroupList_OnClick"
+                 MouseRightButtonUp="GroupList_OnRightClick"
+                 KeyDown="GroupList_OnKeyDown">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <DockPanel Background="Transparent">
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Mdl2IconText}" Text="&#xE76C;" FontSize="10" Margin="10,0,0,0"
+                           Foreground="{DynamicResource TextTertiary}"/>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding CountText}" FontSize="12" Margin="12,0,0,0" VerticalAlignment="Center"
+                           Foreground="{DynamicResource TextTertiary}"/>
+                <StackPanel VerticalAlignment="Center">
+                  <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis"
+                             Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                  <TextBlock Text="{Binding Folder}" FontSize="12" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Folder}"
+                             Foreground="{DynamicResource TextTertiary}"
+                             Visibility="{Binding HasFolder, Converter={StaticResource BoolToVisibility}}"/>
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Style="{StaticResource PageEmptyText}" Text="{Binding EmptyText}"
+                   Visibility="{Binding HasNoRows, Converter={StaticResource BoolToVisibility}}"/>
+      </Grid>
+    </DockPanel>
+
+    <!-- 打开的分组 -->
+    <DockPanel Visibility="{Binding IsGroupOpen, Converter={StaticResource BoolToVisibility}}">
+      <DockPanel DockPanel.Dock="Top" Style="{StaticResource PageHeader}" Margin="0">
+        <Button DockPanel.Dock="Left" Style="{StaticResource FlatIconButton}" Margin="-6,0,4,0" Command="{Binding BackCommand}"
+                ToolTip="{DynamicResource Groups.Back}" AutomationProperties.Name="{DynamicResource Groups.Back}">
+          <TextBlock Style="{StaticResource Mdl2IconText}" Text="&#xE72B;"/>
+        </Button>
+        <Button x:Name="MoreButton" DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Width="30" Padding="0" Margin="6,0,0,0"
+                ToolTip="{DynamicResource Groups.More}" AutomationProperties.Name="{DynamicResource Groups.More}" Click="MoreButton_OnClick">
+          <TextBlock Style="{StaticResource Mdl2IconText}" Text="&#xE712;" FontSize="13"/>
+        </Button>
+        <Button DockPanel.Dock="Right" Style="{StaticResource SmallButton}" Command="{Binding PlayCommand}"
+                ToolTip="{DynamicResource Groups.PlayTooltip}" AutomationProperties.Name="{DynamicResource Groups.Play}">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Style="{StaticResource Mdl2IconText}" Text="&#xE768;" FontSize="11" Margin="0,1,0,0"/>
+            <TextBlock x:Name="PlayLabel" Text="{DynamicResource Groups.Play}" VerticalAlignment="Center" Margin="6,0,0,0"/>
+          </StackPanel>
+        </Button>
+        <Border DockPanel.Dock="Right" Style="{StaticResource SegmentedTrack}" Margin="8,0,6,0">
+          <StackPanel Orientation="Horizontal">
+            <Button Style="{StaticResource SegmentedItem}" MinWidth="40" Command="{Binding SetAscendingCommand}" Tag="{Binding IsAscending}"
+                    Content="{DynamicResource Groups.Ascending}" ToolTip="{DynamicResource Groups.OrderTooltip}"/>
+            <Button Style="{StaticResource SegmentedItem}" MinWidth="40" Command="{Binding SetDescendingCommand}" Tag="{Binding IsDescending}"
+                    Content="{DynamicResource Groups.Descending}" ToolTip="{DynamicResource Groups.OrderTooltip}"/>
+          </StackPanel>
+        </Border>
+        <TextBlock Style="{StaticResource PageTitle}" Text="{Binding Title}" ToolTip="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
+      <!-- 关联的文件夹：点一下打开 -->
+      <Button DockPanel.Dock="Top" Style="{StaticResource FlatIconButton}" Width="Auto" HorizontalAlignment="Left" Padding="4,0" Margin="8,0,0,0"
+              ToolTip="{DynamicResource Groups.OpenFolder}" Click="FolderButton_OnClick"
+              Visibility="{Binding HasFolder, Converter={StaticResource BoolToVisibility}}">
+        <DockPanel>
+          <TextBlock Style="{StaticResource Mdl2IconText}" Text="&#xE838;" FontSize="13" Margin="0,0,6,0" Foreground="{DynamicResource TextTertiary}"/>
+          <TextBlock Text="{Binding FolderText}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                     Foreground="{DynamicResource TextTertiary}"/>
+        </DockPanel>
+      </Button>
+      <local:EntryListPage DataContext="{Binding Entries}" ShowTitle="False" Margin="0,6,0,0"/>
+    </DockPanel>
+  </Grid>
+</UserControl>
